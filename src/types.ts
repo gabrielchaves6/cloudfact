@@ -31,6 +31,8 @@ export interface DeployState {
   controlKey?: string | null;
   /** Key that signs the site's own sign-in cookie behind Access. Never returned (see summarize()). */
   sessionSecret?: string | null;
+  /** The shared store at /.cloudfact/store is on (deploy --store). */
+  store?: boolean;
   error?: string | null;
   // tunnel
   hostPid?: number | null;
@@ -104,6 +106,11 @@ export interface DeployOptions {
   access?: string[];
   /** Project to file this deploy under in the account catalog. */
   project?: string;
+  /**
+   * Shared JSON store behind the gate at /.cloudfact/store (private workers deploys). Kept across redeploys
+   * once on; pass false to turn it off.
+   */
+  store?: boolean;
   backend?: BackendChoice;
   restart?: boolean;
   timeoutMs?: number;

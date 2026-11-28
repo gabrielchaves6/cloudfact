@@ -86,7 +86,21 @@ cloudfact rotate report                             # new key now; old link and 
 cloudfact rotate report --expires 2h                # new key with a lifetime
 ```
 
-`rotate` works on a live deploy without restarting it (on the tunnel backend it also turns a public deploy private). On the `workers` backend the gate is a tiny generated Worker running in front of the files (`run_worker_first`), the key is a Worker secret, and rate limiting uses Cloudflare's rate-limit binding.
+`rotate` works on a live deploy without restarting it (on the tunnel backend it also turns a public deploy private). On the `workers` backend the gate is a tiny generated Worker running in front of the files (`run_worker_first`), the key is a Worker secret, and rate limiting uses Cloudflare's rate-limit binding. Redeploying a private `workers` deploy keeps its key, so links already sent keep working; only `rotate` (or a new `--expires`) changes it.
+
+## Shared store for a page (`--store`)
+
+A static page can keep what its visitors do (favorites, notes, saved filters) when it is deployed with `--store` (workers backend, private or `--access`). The gate Worker then answers a small JSON store at `/.cloudfact/store`, behind the same key cookie or sign-in, kept in one SQLite-backed Durable Object per site (Workers Free plan):
+
+```
+cloudfact deploy ./explorer.html --name trip --store
+
+GET    /.cloudfact/store?prefix=fav:     → { "items": [{ "k": "fav:123", "v": …, "at": 1764350000000 }] }
+PUT    /.cloudfact/store?k=fav:123       body { "v": <any JSON> }   → { "k": "fav:123", "at": … }
+DELETE /.cloudfact/store?k=fav:123       → { "k": "fav:123", "deleted": true }
+```
+
+Everyone with the link reads and writes the same items; the last write to a key wins. Writes need a JSON body and, when the browser sends an `Origin`, the site's own. Keys go up to 200 characters, values up to 32 KB, 2000 items per site. Once on, the store stays on across redeploys; `--no-store` turns the route off (the data stays in the Durable Object).
 
 ## Identity sign-in with Cloudflare Access (no domain needed)
 

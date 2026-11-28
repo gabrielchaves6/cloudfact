@@ -87,11 +87,18 @@ export async function deploy(opts: DeployOptions = {}): Promise<DeployResult> {
       '--access (Cloudflare Access sign-in) works on the workers backend; sign in with `cloudfact login --token` and use --backend workers',
     );
   }
+  if (opts.store && backend !== 'workers')
+    throw new Error('--store (shared store) works on the workers backend; sign in to Cloudflare and use --backend workers');
+  const prev = readState(name);
+  const sameWorkers = prev?.backend === 'workers';
+  // a redeploy keeps the private key (and so every link already sent); `cloudfact rotate` is the way to change it
+  const keepKey = priv && sameWorkers && prev?.key && !opts.expires && !prev.keyExpiresAt ? prev.key : null;
   const result =
     backend === 'workers'
       ? await deployWorkers({
           ...common,
-          key: priv ? newKey() : null,
+          key: priv ? (keepKey ?? newKey()) : null,
+          store: opts.store ?? (sameWorkers ? Boolean(prev?.store) : false),
           keyExpiresAt: priv ? expiryFrom(opts.expires) : null,
           access: opts.access ?? null,
           project: opts.project ?? null,

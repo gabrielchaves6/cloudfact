@@ -28,6 +28,8 @@ export interface WorkersTarget {
    * of deploys it may switch, as secrets. Without it, a switch left by an earlier publish is removed.
    */
   control?: { accountId: string; token: string; targets: ControlTargets } | null;
+  /** Shared JSON store at /.cloudfact/store, behind the gate (needs a gate: private or Access). */
+  store?: boolean;
 }
 
 /** Secrets that make up the switch; dropped again when a catalog is republished without it. */
@@ -88,6 +90,7 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
     );
   }
 
+  if (t.store && !t.private && !t.access?.length) throw new Error('--store needs a gate in front of the page: drop --public');
   const dir = deployDir(t.name);
   const site = path.join(dir, 'site');
   const cwd = path.join(dir, 'empty'); // neutral cwd: wrangler must not auto-detect any project
@@ -132,6 +135,7 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
       values.CLOUDFACT_CONTROL_TARGETS = JSON.stringify(control.targets);
       args.push('--var', 'CLOUDFACT_CONTROL:1', '--var', `CLOUDFACT_ACCOUNT_ID:${control.accountId}`);
     }
+    if (t.store) args.push('--var', 'CLOUDFACT_STORE:1');
     return deployWithSecrets(args, values, { cfg, creds, cwd: workerDir, logFile });
   };
   if (accessCtx) {
@@ -151,6 +155,7 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
     fs.writeFileSync(path.join(workerDir, 'index.js'), WORKER_SOURCE);
     fs.writeFileSync(path.join(workerDir, 'wrangler.jsonc'), wranglerConfig(t.name, compatibilityDate));
     const vars = t.keyExpiresAt ? ['--var', `CLOUDFACT_KEY_EXPIRES:${t.keyExpiresAt}`] : [];
+    if (t.store) vars.push('--var', 'CLOUDFACT_STORE:1');
     r = runWrangler(['deploy', '--config', path.join(workerDir, 'wrangler.jsonc'), ...vars], { cfg, creds, cwd: workerDir, logFile });
     if (r.status === 0) {
       const s = putSecret(t.name, 'CLOUDFACT_KEY', t.key!, { cwd: workerDir, logFile });
@@ -209,6 +214,7 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
     versionId,
     deployedAt: new Date().toISOString(),
     control: controlLeft,
+    store: Boolean(t.store),
     error: null,
   };
   writeState(t.name, state);
@@ -231,6 +237,7 @@ export function rotateWorkersKey(name: string, key: string, keyExpiresAt: string
   if (keyExpiresAt !== undefined) {
     // expiry is a plain var: needs a redeploy of the same worker to change
     const vars = keyExpiresAt ? ['--var', `CLOUDFACT_KEY_EXPIRES:${keyExpiresAt}`] : [];
+    if (readState(name)?.store) vars.push('--var', 'CLOUDFACT_STORE:1'); // vars only live in the deploy that sets them
     const r = runWrangler(['deploy', '--config', path.join(workerDir, 'wrangler.jsonc'), ...vars], {
       cwd: workerDir,
       logFile: path.join(dir, 'wrangler.log'),

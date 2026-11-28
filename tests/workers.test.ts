@@ -68,6 +68,46 @@ describe('workers backend (fake wrangler)', () => {
     expect(lines.some((l) => l.startsWith('secret put CLOUDFACT_KEY'))).toBe(true);
     expect(lines.some((l) => l.startsWith('deploy'))).toBe(true); // expiry var reset requires a deploy
   });
+  it('a redeploy keeps the private key, so links already sent keep working', async () => {
+    const { deploy } = await import('../src/cloudfact.js');
+    const a = await deploy({ path: site, name: 'keep-key', backend: 'workers' });
+    const b = await deploy({ path: site, name: 'keep-key', backend: 'workers' });
+    expect(b.privateUrl).toBe(a.privateUrl);
+    const c = await deploy({ path: site, name: 'keep-key', backend: 'workers', expires: '1h' }); // a new lifetime is a new key
+    expect(c.privateUrl).not.toBe(a.privateUrl);
+    await (await import('../src/cloudfact.js')).remove('keep-key');
+  });
+  it('--store turns on the shared store and stays on across redeploys until --no-store', async () => {
+    const { deploy } = await import('../src/cloudfact.js');
+    const mark = () => fs.readFileSync(wranglerLog, 'utf8').split('\n').length;
+    const since = (n: number) =>
+      fs
+        .readFileSync(wranglerLog, 'utf8')
+        .split('\n')
+        .slice(n - 1)
+        .join('\n');
+    let n = mark();
+    const a = await deploy({ path: site, name: 'with-store', backend: 'workers', store: true });
+    expect(a.store).toBe(true);
+    expect(since(n)).toContain('--var CLOUDFACT_STORE:1');
+    n = mark();
+    const b = await deploy({ path: site, name: 'with-store', backend: 'workers' });
+    expect(b.store).toBe(true);
+    expect(since(n)).toContain('--var CLOUDFACT_STORE:1');
+    n = mark();
+    await (await import('../src/cloudfact.js')).rotate('with-store'); // rotate redeploys the gate: the store must stay on
+    expect(since(n)).toContain('--var CLOUDFACT_STORE:1');
+    n = mark();
+    const c = await deploy({ path: site, name: 'with-store', backend: 'workers', store: false });
+    expect(c.store).toBe(false);
+    expect(since(n)).not.toContain('CLOUDFACT_STORE');
+    await expect(deploy({ path: site, name: 'open-store', backend: 'workers', public: true, store: true })).rejects.toThrow(
+      /--store needs a gate/,
+    );
+    const { remove } = await import('../src/cloudfact.js');
+    await remove('with-store');
+    await remove('open-store').catch(() => {});
+  });
   it('a single file becomes index.html', async () => {
     const { deploy } = await import('../src/cloudfact.js');
     const file = path.join(site, 'sub', 'index.html');

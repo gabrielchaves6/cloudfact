@@ -4,7 +4,7 @@ import * as cf from '../cloudfact.js';
 const HELP = `cloudfact ${cf.VERSION} — publish static pages from this machine to Cloudflare
 
 usage:
-  cloudfact deploy [path] [--name n] [--public] [--expires 24h] [--access a@x.com,b@y.com] [--project p] [--backend auto|tunnel|workers] [--restart] [--json]
+  cloudfact deploy [path] [--name n] [--public] [--expires 24h] [--access a@x.com,b@y.com] [--project p] [--store|--no-store] [--backend auto|tunnel|workers] [--restart] [--json]
   cloudfact expose <port> [--name n] [--public] [--access a@x.com,b@y.com] [--expires 24h] [--project p] [--ssh user@host] [--ssh-port 22] [--identity key] [--strict-host-key] [--restart] [--json]
   cloudfact rotate <name> [--expires 24h]
   cloudfact list [--json]
@@ -35,6 +35,7 @@ usage:
   cloudfact mcp                                  (MCP server over stdio)
 
 path = a folder (served whole, index.html at the root) or a single .html file. Private (key-gated link) by default; --public to open.
+--store = a shared JSON store behind the same gate at /.cloudfact/store (GET ?prefix=, PUT/DELETE ?k=), so a page can keep what its visitors do. Stays on across redeploys; --no-store turns it off.
 expose = publish an app already listening on a port, here or on a machine reachable over SSH (HTTP + WebSocket). Private by default.
 rotate = new private key for a live deploy (old link and sessions stop working).
 backend auto = workers (fixed *.workers.dev URL) when signed in to Cloudflare, otherwise quick tunnel (trycloudflare.com, no account).`;
@@ -69,6 +70,8 @@ export async function main(argv: string[]): Promise<number> {
       note: { type: 'string' },
       clear: { type: 'boolean' },
       codex: { type: 'boolean' },
+      store: { type: 'boolean' },
+      'no-store': { type: 'boolean' },
     },
   });
   const [cmd, ...rest] = positionals;
@@ -92,6 +95,7 @@ export async function main(argv: string[]): Promise<number> {
         expires: values.expires,
         access: values.access ? values.access.split(',') : undefined,
         project: values.project,
+        store: values['no-store'] ? false : values.store,
         backend: values.backend as cf.BackendChoice,
         restart: values.restart,
       });

@@ -17,6 +17,12 @@ export const deployTool = defineTool({
     path: z.string().describe('Absolute path of the folder or .html file to publish'),
     name: z.string().optional().describe('Deploy name (slug). Defaults to the folder/file name'),
     public: z.boolean().optional().describe('Publish without the key gate (default false: private)'),
+    store: z
+      .boolean()
+      .optional()
+      .describe(
+        'Shared JSON store at /.cloudfact/store behind the gate, for pages that save what visitors do (workers backend, private). Kept on redeploys once on',
+      ),
     backend: z.enum(['auto', 'tunnel', 'workers']).optional().describe('auto = workers when signed in to Cloudflare, otherwise tunnel'),
     expires: z.string().optional().describe('Private key lifetime, e.g. "30m", "24h", "7d" (default: never expires)'),
     access: z

@@ -13,6 +13,7 @@ _mutating, idempotent_
 | `path` | string | yes | Absolute path of the folder or .html file to publish |
 | `name` | string | no | Deploy name (slug). Defaults to the folder/file name |
 | `public` | boolean | no | Publish without the key gate (default false: private) |
+| `store` | boolean | no | Shared JSON store at /.cloudfact/store behind the gate, for pages that save what visitors do (workers backend, private). Kept on redeploys once on |
 | `backend` | `auto` \| `tunnel` \| `workers` | no | auto = workers when signed in to Cloudflare, otherwise tunnel |
 | `expires` | string | no | Private key lifetime, e.g. "30m", "24h", "7d" (default: never expires) |
 | `access` | array | no | Emails allowed to sign in through Cloudflare Access (identity gate instead of the key link; workers backend) |
