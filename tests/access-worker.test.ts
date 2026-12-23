@@ -61,6 +61,7 @@ describe('gate worker in Access mode: its own sign-in pages and "Remember me" co
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain('<form id="emailForm" hidden>');
+    expect(html).not.toContain('id="passkey"');
     expect(html).toContain('<input id="email" type="email" autocomplete="email" required');
     expect(html).toContain('<input id="remember" type="checkbox" checked>Remember me');
     expect(html).toContain('<button type="submit">Get a code</button>');
@@ -68,6 +69,23 @@ describe('gate worker in Access mode: its own sign-in pages and "Remember me" co
     expect(html).toContain('<h1 id="title">site</h1>');
     expect(html).toContain('data-check="Check your email"');
     expect(html).toContain('localStorage'); // the request survives a reload on the way to the inbox
+    expect(assetFetches).toBe(0);
+  });
+
+  it('uses the guarded sign-in path for passkeys and leaves the email option available', async () => {
+    assetFetches = 0;
+    const enabled = { ...env, CLOUDFACT_PASSKEYS: '1' };
+    const res = await page({}, enabled, '/painel?a=1&b=2');
+    const html = await res.text();
+    expect(html).toContain('id="passkey" href="/.cloudfact/login?remember=1&amp;next=%2Fpainel%3Fa%3D1%26b%3D2"');
+    expect(html).toContain('Sign in with a passkey');
+    expect(html).toContain('Get a code');
+    expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(res.headers.get('set-cookie')).toBeNull();
+    const pt = await (await page({ 'accept-language': 'pt-BR' }, enabled, '//other.example')).text();
+    expect(pt).toContain('Entrar com passkey');
+    expect(pt).toContain('id="passkey" href="/.cloudfact/login?remember=1&amp;next=%2F"');
     expect(assetFetches).toBe(0);
   });
 
@@ -149,10 +167,12 @@ describe('gate worker in Access mode: its own sign-in pages and "Remember me" co
       await token({ email: 'eve@example.com' }),
       'not.a.jwt',
     ];
-    for (const t of cases) {
-      const res = await login(worker, env, t);
-      expect(res.status).toBe(403);
-      expect(res.headers.get('set-cookie')).toBeNull();
+    for (const settings of [env, { ...env, CLOUDFACT_PASSKEYS: '1' }]) {
+      for (const t of cases) {
+        const res = await login(worker, settings, t);
+        expect(res.status).toBe(403);
+        expect(res.headers.get('set-cookie')).toBeNull();
+      }
     }
     const none = await worker.fetch(new Request('https://site.example.workers.dev/.cloudfact/login?remember=1'), env, {});
     expect(none.status).toBe(403);

@@ -1,6 +1,24 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ZodRawShape, z } from 'zod';
 
+declare const VERSION: string;
+
+/**
+ * Cloudflare Access (Zero Trust) in front of Workers deploys: identity-based sign-in (one-time email
+ * code by default) without owning a domain. Talks to the Cloudflare API with an API token; the wrangler
+ * OAuth login has no Access scopes, so `cloudfact login --token` is required for this feature.
+ */
+
+interface AccessApp {
+    appId: string;
+    aud: string;
+    domain: string;
+    emails: string[];
+    teamDomain: string;
+    /** The official Access login page offers passkeys for this application. */
+    passkeys?: boolean;
+}
+
 type Backend = 'tunnel' | 'workers';
 type BackendChoice = Backend | 'auto' | 'pages';
 /** dir/file = static site; proxy = app behind a reverse proxy (`expose`). */
@@ -61,13 +79,7 @@ interface DeployState {
         note?: string | null;
     } | null;
     /** Cloudflare Access app in front of this deploy (identity sign-in). */
-    access?: {
-        appId: string;
-        aud: string;
-        domain: string;
-        emails: string[];
-        teamDomain: string;
-    } | null;
+    access?: AccessApp | null;
     versionId?: string | null;
     deployedAt?: string;
     /** Catalog page only: its Worker holds the secrets that let the page turn deploys off and on. */
@@ -211,8 +223,6 @@ interface MachinePowerResult {
 declare function listDeploys(): DeployState[];
 declare function summarize(state: DeployState): DeploySummary;
 declare function readLogs(name: string, lines?: number): Record<string, string>;
-
-declare const VERSION: string;
 
 /**
  * Account-wide catalog: every cloudfact deploy that lives in the Cloudflare account, not just the ones

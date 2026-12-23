@@ -104,19 +104,25 @@ Everyone with the link reads and writes the same items; the last write to a key 
 
 ## Identity sign-in with Cloudflare Access (no domain needed)
 
-A private link is still a bearer link. For real identity, put Cloudflare Access in front of a `workers` deploy: visitors get a Cloudflare sign-in page, enter a one-time code sent to their email, and only the emails you list get in. Works on `*.workers.dev`, so you do not need to own a domain.
+A private link works for anyone who has the full URL. Use `--access` on a `workers` deploy to admit only the email addresses you list. Visitors can use an email code or, when enabled, a passkey. This works on `*.workers.dev` without a domain of your own.
 
 ```
 cloudfact login --token <api-token>                        # once; the browser login has no Access scopes
 cloudfact deploy ./site --access you@example.com,ana@x.com  # → https://site.<sub>.workers.dev, sign-in required
 ```
 
-The API token needs the "Edit Cloudflare Workers" template plus **Access: Apps and Policies — Edit** and **Access: Organizations, Identity Providers, and Groups — Edit**. cloudfact creates the Zero Trust team (`<team>.cloudflareaccess.com`) and the one-time PIN provider on first use, then one self-hosted Access application per deploy, updated in place on redeploy and deleted by `remove`. **Its own sign-in page.** Visitors never see Cloudflare's screens: the generated Worker serves one page in the CloudFacts look (in Portuguese for a Portuguese browser): the email, with a **Remember me** box ticked by default, then the 6-digit code from the email. The request stays in the browser for the code's lifetime, so a phone that reloads the page on the way to the inbox and back keeps its place.
+The API token needs the "Edit Cloudflare Workers" template plus **Access: Apps and Policies — Edit** and **Access: Organizations, Identity Providers, and Groups — Edit**. cloudfact creates the Zero Trust team (`<team>.cloudflareaccess.com`) and the one-time PIN provider on first use, then one self-hosted Access application per deploy, updated in place on redeploy and deleted by `remove`. The Worker serves a sign-in page in English or Portuguese. **Remember me** starts checked. The browser keeps a pending email request until it expires, so switching to the inbox on a phone won't lose your place.
+
+**Passkeys.** A team administrator can [enable passkeys in Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/passkeys/) and allow them for the application. Redeploy with `--access` to show the button. cloudfact preserves explicit provider restrictions. Existing private links with `#key=` keep working as before.
+
+Select **Sign in with a passkey** to open your team's Access page. There you can enroll after verifying your identity, sign in, or select **Manage passkeys** to remove a lost device's credential. Access handles WebAuthn. The Worker verifies the signed Access assertion for this team and application and checks the email against the deploy's allowlist. Removing a passkey blocks future use of that credential. [Existing sessions need separate attention](SECURITY.md#model).
+
+**Email codes.** You can use either of the following delivery methods.
 
 - **Codes by email (recommended).** Pipe a [Resend](https://resend.com) API key in once: `<command that prints the key> | cloudfact mail-key` (every deploy behind Access, or the names given). Each Worker keeps it as its `RESEND_API_KEY` secret, through redeploys; it is not stored on this machine. The page then mails the code itself, from `CloudFact <onboarding@resend.dev>`, and checks it in its own Durable Object (`LOGIN`, SQLite-backed, on the Workers Free plan). Cloudflare Access is not involved. The rules: a code lasts 1 hour and takes 5 tries, and a used code is gone; an address may ask 5 times per 15 minutes and 30 times a day, everyone together 60 times per 15 minutes; only the `--access` emails get a code, and any other address gets the same answer and an unguessable code, so the page never tells which address has access. Resend's `onboarding@resend.dev` only delivers to the Resend account's owner; to let other people in, verify a domain in Resend and set the `CLOUDFACT_MAIL_FROM` var.
 - **Codes from Cloudflare Access (until a key is set).** Access mails and checks the code: the Worker fills in Access's one-time PIN forms behind the page (`/cdn-cgi/access/verify-code`, then `/cdn-cgi/access/callback`) and verifies the Access JWT a right code yields (RS256 against the team's public keys, audience pinned to this app, email on the `--access` list). Those forms are not a documented API, so anything unexpected offers the official way in: `/.cloudfact/login`, the one path Access guards, Cloudflare's own page.
 
-Either way, a right code becomes an HttpOnly cookie signed with a per-deploy key:
+Both login methods issue an HttpOnly cookie signed with a per-deploy key.
 
 - **remembered**: kept for 400 days (the most a browser keeps a cookie) and pushed forward once a day while in use, so that browser stays signed in;
 - **not remembered**: gone when the browser closes, and after a day at most.

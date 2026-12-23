@@ -67,6 +67,25 @@ describe('access proxy worker', () => {
     expect(origins).toHaveLength(0);
   });
 
+  it('keeps the origin private until Access verifies the passkey user and the email is allowed', async () => {
+    origins = [];
+    const enabled = { ...env, CLOUDFACT_PASSKEYS: '1' };
+    const res = await call({ accept: 'text/html' }, enabled);
+    expect(await res.text()).toContain('id="passkey" href="/.cloudfact/login?remember=1&amp;next=%2Fpainel%3Fa%3D1"');
+    const url = 'https://app.example.workers.dev/.cloudfact/login?remember=1';
+    const denied = await call(
+      { 'cf-access-jwt-assertion': await jwt(keys.privateKey, 'k1', claims({ email: 'bob@example.com' })) },
+      enabled,
+      url,
+    );
+    expect(denied.status).toBe(403);
+    expect(denied.headers.get('set-cookie')).toBeNull();
+    expect(origins).toHaveLength(0);
+    const success = await call({ 'cf-access-jwt-assertion': await jwt(keys.privateKey, 'k1', claims()) }, enabled, url);
+    expect(success.status).toBe(303);
+    expect(await (await call({ cookie: cookieOf(success) }, enabled)).text()).toBe('live page');
+  });
+
   it('forwards a signed-in request to the origin, preserving path and query', async () => {
     origins = [];
     const res = await call(await signedIn());

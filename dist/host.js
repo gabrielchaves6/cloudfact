@@ -478,13 +478,24 @@ var PAGE_JS = String.raw`(() => {
     return data;
   }
   let asked = pending.read();
+  const passkey = $("#passkey");
+  if (passkey) {
+    const updateLink = () => {
+      const target = new URL(passkey.href);
+      target.searchParams.set("remember", $("#remember").checked ? "1" : "");
+      passkey.href = target.href;
+    };
+    $("#remember").addEventListener("change", updateLink);
+    passkey.addEventListener("click", updateLink);
+    window.addEventListener("pageshow", updateLink);
+  }
   function show(step, message) {
     const code = step === "code";
     $("#title").textContent = code ? say.check : say.site;
     $("#hint").textContent = code ? asked.email : ""; $("#hint").hidden = !code;
     $("#emailForm").hidden = code; $("#codeForm").hidden = !code; $("#back").hidden = !code; $("#official").hidden = true;
     $("#msg").textContent = message || ""; $("#err").textContent = "";
-    (code ? $("#code") : $("#email")).focus();
+    if (code || !passkey) (code ? $("#code") : $("#email")).focus();
   }
   async function submit(event, work) {
     event.preventDefault();
@@ -518,8 +529,13 @@ var PAGE_JS = String.raw`(() => {
   });
   if (asked) { $("#email").value = asked.email; $("#remember").checked = asked.remember !== false; show("code"); } else show("email");
 })();`;
+var PASSKEY_HTML = `<a id="passkey" href="{{login}}" aria-describedby="passkeyHelp">
+<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="7.4" r="3.5"/><path d="M2 20v-1.5C2 15.8 5 14 9 14q2 0 3.4.6"/><circle cx="18" cy="12.5" r="3.2"/><path d="M18 16v5m0-2h2"/></svg>
+{{passkey}}</a><p id="passkeyHelp">{{passkeyHelp}}</p>
+<div class="divider">{{or}}</div>`;
 var PAGE_HTML = `${PAGE_HEAD.replace('lang="en"', 'lang="{{lang}}"')}<style>
-#lock{width:17rem;max-width:100%}
+#lock{width:17rem;max-width:calc(100vw - 4rem)}
 form{margin:1.2rem auto 0;text-align:left}
 label.field{display:block;font-size:13px;color:#8e8e89;margin:0 0 .35rem}
 input[type=email],#code{box-sizing:border-box;width:100%;padding:.7rem .8rem;border:1px solid #2c2c2a;
@@ -530,7 +546,15 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px #161615 inset;-webkit-text-
 .check{display:flex;gap:.6rem;align-items:center;font-size:15px;color:#d6d6d1;cursor:pointer;padding:.7rem 0 0}
 input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#f4f4f1}
 button{font:inherit;cursor:pointer;border:0;border-radius:10px}
-form button{margin-top:1rem;width:100%;padding:.75rem 1rem;background:#f4f4f1;color:#0d0d0d;font-weight:500}
+form button,#passkey{box-sizing:border-box;width:100%;padding:.75rem 1rem;background:#f4f4f1;color:#0d0d0d;font-weight:500}
+form button{margin-top:1rem}
+#passkey{display:flex;align-items:center;justify-content:center;gap:.55rem;border-radius:10px;text-decoration:none}
+#passkey:hover{background:#fff}#passkey:focus-visible{outline:2px solid #f4f4f1;outline-offset:3px}
+#passkeyHelp{font-size:13px;text-align:center;margin:.65rem auto 0;color:#b9b9b4;line-height:1.45}
+.divider{display:flex;align-items:center;gap:.8rem;margin:1rem 0 .75rem;font-size:13px;color:#aaa9a4}
+.divider:before,.divider:after{content:"";flex:1;height:1px;background:#30302e}
+#passkey~button{background:#1b1b19;color:#f4f4f1;border:1px solid #393936}
+#passkey~button:hover{background:#252523}
 button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid #f4f4f1;outline-offset:3px}
 #hint{margin:.1rem 0 0;font-size:14.5px;color:#8e8e89;overflow-wrap:anywhere}
 #msg,#err{margin:.9rem 0 0;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}#msg{color:#b9b9b4}#err{color:#ff8a80}
@@ -539,7 +563,7 @@ button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px soli
 [hidden]{display:none!important}
 </style><body><div class="box" id="lock" data-site="{{site}}" data-check="{{check}}" data-offline="{{offline}}" data-failed="{{failed}}">
 <img src="${MARK}" alt=""><h1 id="title">{{site}}</h1><p id="hint" hidden></p>
-<form id="emailForm" hidden><label class="field" for="email">{{yourEmail}}</label>
+<form id="emailForm" hidden>{{passkeySection}}<label class="field" for="email">{{yourEmail}}</label>
 <input id="email" type="email" autocomplete="email" required maxlength="254" spellcheck="false" autocapitalize="none" placeholder="{{placeholder}}">
 <label class="check"><input id="remember" type="checkbox" checked>{{remember}}</label>
 <button type="submit">{{getCode}}</button></form>
@@ -566,9 +590,11 @@ const MAIL_RETRY_MS = 3000;
 const RESEND = 'https://api.resend.com/emails';
 const MAIL_FROM = 'CloudFact <onboarding@resend.dev>'; // Resend's own domain: delivers to the account owner only
 const PAGE_HTML = ${JSON.stringify(PAGE_HTML)};
+const PASSKEY_HTML = ${JSON.stringify(PASSKEY_HTML)};
 const MAIL_HTML = ${JSON.stringify(MAIL_HTML)};
 const TEXT = {
   en: { yourEmail: 'Your email', placeholder: 'you@example.com', remember: 'Remember me', getCode: 'Get a code', check: 'Check your email',
+    passkey: 'Sign in with a passkey', passkeyHelp: 'Use or create a passkey on the Cloudflare Access page.', or: 'or',
     emailCode: 'Code from the email', signin: 'Sign in', other: 'Use another email', official: 'Sign in through Cloudflare',
     noscript: 'This page needs JavaScript to sign you in.', offline: 'Could not connect. Check the connection and try again.',
     failed: 'Could not finish. Try again.', generic: 'If this email has access, the code arrives in a moment. Check the spam folder too.',
@@ -578,6 +604,7 @@ const TEXT = {
     accessDown: 'Could not ask Cloudflare for a code', notReady: 'Sign-in is not set up for this site yet.',
     subject: 'Your CloudFact code: ', intro: 'Your sign-in code for ', valid: 'Valid for 1 hour.' },
   pt: { yourEmail: 'Seu e-mail', placeholder: 'voce@exemplo.com', remember: 'Lembrar meu login', getCode: 'Receber um código', check: 'Confira seu e-mail',
+    passkey: 'Entrar com passkey', passkeyHelp: 'Use ou crie uma passkey na página do Cloudflare Access.', or: 'ou',
     emailCode: 'Código do e-mail', signin: 'Entrar', other: 'Usar outro e-mail', official: 'Entrar pelo Cloudflare',
     noscript: 'Esta página precisa de JavaScript para entrar.', offline: 'Não foi possível conectar. Confira a conexão e tente de novo.',
     failed: 'Não foi possível concluir. Tente de novo.', generic: 'Se este e-mail tiver acesso, o código chega em instantes. Confira também o spam.',
@@ -650,11 +677,18 @@ const siteOf = (url) => url.host.split('.')[0];
 function officialUrl(next, remember) {
   return LOGIN_PATH + '?' + new URLSearchParams({ remember: remember ? '1' : '', next }).toString();
 }
-function loginPage(request, url) {
+function loginPage(request, url, env) {
   const lang = langOf(request);
-  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url) });
-  const html = PAGE_HTML.replace(/\{\{(\w+)\}\}/g, (_, k) => escapeHtml(slots[k] === undefined ? '' : slots[k]));
-  return reply(200, html, { 'content-type': 'text/html; charset=utf-8' });
+  const login = officialUrl(safeNext(url.pathname + url.search), true);
+  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url), login });
+  const page = PAGE_HTML.replace('{{passkeySection}}', env.CLOUDFACT_PASSKEYS === '1' ? PASSKEY_HTML : '');
+  const html = page.replace(/\{\{(\w+)\}\}/g, (_, k) => escapeHtml(slots[k] === undefined ? '' : slots[k]));
+  return reply(200, html, {
+    'content-type': 'text/html; charset=utf-8',
+    'content-security-policy': "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'referrer-policy': 'no-referrer',
+    'x-content-type-options': 'nosniff',
+  });
 }
 const jsonReply = (status, body, headers) => reply(status, JSON.stringify(body), { 'content-type': 'application/json; charset=utf-8', ...headers });
 /** The address as the Stash takes it: trimmed, case-folded, and shaped like an address; otherwise null. */
@@ -868,7 +902,7 @@ async function signIn(request, env, url, ctx) {
     const stale = session.r === 1 && Math.floor(Date.now() / 1000) - session.iat > RENEW_AFTER;
     return { renew: stale ? await sessionCookie(env, session.e, true) : null };
   }
-  if (request.method === 'GET' && (request.headers.get('accept') || '').includes('text/html')) return { response: loginPage(request, url) };
+  if (request.method === 'GET' && (request.headers.get('accept') || '').includes('text/html')) return { response: loginPage(request, url, env) };
   return { response: reply(401, 'cloudfact: not signed in. Open https://' + url.host + '/ to sign in.', { 'content-type': 'text/plain' }) };
 }
 `;
@@ -1124,7 +1158,8 @@ function accessVars(app) {
     "--var",
     `CLOUDFACT_ACCESS_TEAM:${app.teamDomain}`,
     "--var",
-    `CLOUDFACT_ACCESS_EMAILS:${app.emails.join(",")}`
+    `CLOUDFACT_ACCESS_EMAILS:${app.emails.join(",")}`,
+    ...app.passkeys ? ["--var", "CLOUDFACT_PASSKEYS:1"] : []
   ];
 }
 

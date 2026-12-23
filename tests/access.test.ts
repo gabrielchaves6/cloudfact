@@ -57,6 +57,7 @@ describe('Cloudflare Access', () => {
       '--var CLOUDFACT_ACCESS:1 --var CLOUDFACT_ACCESS_AUD:aud-1 --var CLOUDFACT_ACCESS_TEAM:cloudfact-acc123.cloudflareaccess.com --var CLOUDFACT_ACCESS_EMAILS:ana@example.com,bob@example.com',
     );
     expect(log).not.toContain('secret put');
+    expect(log).not.toContain('CLOUDFACT_PASSKEYS');
     // the sign-in key ships with the version, is kept for the next deploy and never leaves in a summary
     const shipped = JSON.parse(fs.readFileSync(path.join(home, 'wrangler.log.secrets'), 'utf8')) as Record<string, string>;
     const kept = JSON.parse(fs.readFileSync(path.join(home, 'deploys', 'team-site', 'state.json'), 'utf8')) as { sessionSecret: string };
@@ -96,6 +97,25 @@ describe('Cloudflare Access', () => {
       api.state.apps.splice(api.state.apps.indexOf(legacy), 1);
       fs.writeFileSync(stateFile, before);
     }
+  });
+
+  it('offers the team passkey provider on redeploy while respecting restricted login methods', async () => {
+    const { deploy } = await import('../src/cloudfact.js');
+    const app = api.state.apps[0];
+    api.state.idps.push({ id: 'keys', type: 'passkeys' });
+    const redeploy = () => deploy({ path: site, name: 'team-site', backend: 'workers', access: ['carol@example.com'] });
+    const log = () => fs.readFileSync(path.join(home, 'wrangler.log'), 'utf8').trim().split('\n').at(-1);
+    expect((await redeploy()).access?.passkeys).toBe(true);
+    expect(app.body).toMatchObject({
+      auto_redirect_to_identity: false,
+      policies: [{ decision: 'allow', include: [{ email: { email: 'carol@example.com' } }] }],
+    });
+    expect(log()).toContain('--var CLOUDFACT_PASSKEYS:1');
+    app.allowed_idps = [api.state.idps[0].id];
+    expect((await redeploy()).access?.passkeys).toBeFalsy();
+    expect(app.body).toMatchObject({ allowed_idps: app.allowed_idps, auto_redirect_to_identity: true });
+    expect(log()).not.toContain('CLOUDFACT_PASSKEYS');
+    expect(api.state.idps.map((p) => p.type)).toEqual(['onetimepin', 'passkeys']);
   });
 
   it('remove deletes the worker and the access app', async () => {

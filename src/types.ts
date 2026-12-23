@@ -1,3 +1,5 @@
+import type { AccessApp } from './services/access.js';
+
 export type Backend = 'tunnel' | 'workers';
 export type BackendChoice = Backend | 'auto' | 'pages';
 /** dir/file = static site; proxy = app behind a reverse proxy (`expose`). */
@@ -58,7 +60,7 @@ export interface DeployState {
    *  except into a catalog page that is itself behind sign-in. */
   creds?: { user?: string | null; password?: string | null; note?: string | null } | null;
   /** Cloudflare Access app in front of this deploy (identity sign-in). */
-  access?: { appId: string; aud: string; domain: string; emails: string[]; teamDomain: string } | null;
+  access?: AccessApp | null;
   versionId?: string | null;
   deployedAt?: string;
   /** Catalog page only: its Worker holds the secrets that let the page turn deploys off and on. */

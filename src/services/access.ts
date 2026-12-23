@@ -19,6 +19,8 @@ export interface AccessApp {
   domain: string;
   emails: string[];
   teamDomain: string;
+  /** The official Access login page offers passkeys for this application. */
+  passkeys?: boolean;
 }
 
 interface Envelope<T> {
@@ -97,14 +99,15 @@ export async function ensureOrganization(ctx: AccessContext, teamName?: string):
   return authDomain;
 }
 
-/** One-time PIN (email code) identity provider: the zero-setup way to sign in. */
-export async function ensureOtpProvider(ctx: AccessContext): Promise<string> {
+/** Keep email sign-in available. Only an account administrator opts the team into passkeys. */
+async function loginProviders(ctx: AccessContext) {
   const base = `/accounts/${ctx.accountId}/access/identity_providers`;
   const list = await ctx.client.request<{ id: string; type: string }[]>('GET', base);
-  const otp = list.find((p) => p.type === 'onetimepin');
-  if (otp) return otp.id;
-  const created = await ctx.client.request<{ id: string }>('POST', base, { name: 'One-time PIN', type: 'onetimepin', config: {} });
-  return created.id;
+  if (!list.some((p) => p.type === 'onetimepin')) {
+    const otp = await ctx.client.request<{ id: string }>('POST', base, { name: 'One-time PIN', type: 'onetimepin', config: {} });
+    list.push({ id: otp.id, type: 'onetimepin' });
+  }
+  return list;
 }
 
 export interface UpsertAppOptions {
@@ -124,27 +127,31 @@ export const LOGIN_PATH = '/.cloudfact/login';
  */
 export async function upsertAccessApp(ctx: AccessContext, opts: UpsertAppOptions): Promise<AccessApp> {
   const teamDomain = await ensureOrganization(ctx);
-  await ensureOtpProvider(ctx);
+  const providers = await loginProviders(ctx);
   const base = `/accounts/${ctx.accountId}/access/apps`;
   const emails = [...new Set(opts.emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
   if (!emails.length) throw new Error('--access needs at least one email');
+  const domain = opts.domain + LOGIN_PATH;
+  const apps = await ctx.client.request<{ id: string; domain: string; allowed_idps?: string[] }[]>('GET', `${base}?per_page=100`);
+  // Old clients can recreate the whole-host app alongside the sign-in app. Prefer the exact destination.
+  const existing = apps.find((a) => a.domain === domain) ?? apps.find((a) => a.domain === opts.domain);
+  const allowed = existing?.allowed_idps;
+  const methods = allowed?.length ? providers.filter((p) => allowed.includes(p.id)) : providers;
+  const passkeys = methods.some((p) => p.type === 'passkeys');
   const body = {
     name: `cloudfact: ${opts.name}`,
-    domain: opts.domain + LOGIN_PATH,
+    domain,
     type: 'self_hosted',
     session_duration: opts.sessionDuration ?? '24h',
-    auto_redirect_to_identity: true,
+    ...(allowed?.length ? { allowed_idps: allowed } : {}),
+    auto_redirect_to_identity: !passkeys && methods.length === 1,
     app_launcher_visible: false,
     policies: [{ name: 'cloudfact allow list', decision: 'allow', include: emails.map((email) => ({ email: { email } })) }],
   };
-  const apps = await ctx.client.request<{ id: string; domain: string }[]>('GET', `${base}?per_page=100`);
-  // Old clients can recreate the whole-host app alongside the sign-in app. Prefer the exact destination:
-  // moving the legacy app onto an existing path fails with Cloudflare error 12132.
-  const existing = apps.find((a) => a.domain === body.domain) ?? apps.find((a) => a.domain === opts.domain);
   const app = existing
     ? await ctx.client.request<{ id: string; aud: string }>('PUT', `${base}/${existing.id}`, body)
     : await ctx.client.request<{ id: string; aud: string }>('POST', base, body);
-  return { appId: app.id, aud: app.aud, domain: opts.domain, emails, teamDomain };
+  return { appId: app.id, aud: app.aud, domain: opts.domain, emails, teamDomain, ...(passkeys ? { passkeys } : {}) };
 }
 
 /** The account's `*.workers.dev` subdomain, so the Access app can be created before the first deploy. */
@@ -156,7 +163,7 @@ export async function workersSubdomain(ctx: AccessContext): Promise<string> {
 }
 
 /** Worker vars that let the gate Worker verify Access JWTs for this app, and who its own sign-in admits. */
-export function accessVars(app: Pick<AccessApp, 'aud' | 'teamDomain' | 'emails'>): string[] {
+export function accessVars(app: Pick<AccessApp, 'aud' | 'teamDomain' | 'emails' | 'passkeys'>): string[] {
   return [
     '--var',
     'CLOUDFACT_ACCESS:1',
@@ -166,6 +173,7 @@ export function accessVars(app: Pick<AccessApp, 'aud' | 'teamDomain' | 'emails'>
     `CLOUDFACT_ACCESS_TEAM:${app.teamDomain}`,
     '--var',
     `CLOUDFACT_ACCESS_EMAILS:${app.emails.join(',')}`,
+    ...(app.passkeys ? ['--var', 'CLOUDFACT_PASSKEYS:1'] : []),
   ];
 }
 

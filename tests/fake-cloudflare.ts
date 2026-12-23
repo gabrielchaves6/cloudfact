@@ -5,7 +5,7 @@ export function fakeCloudflareApi() {
   const calls: { method: string; path: string; body?: unknown }[] = [];
   let org: { auth_domain: string } | null = null;
   const idps: { id: string; type: string }[] = [];
-  const apps: { id: string; aud: string; domain: string; body: unknown }[] = [];
+  const apps: { id: string; aud: string; domain: string; allowed_idps?: string[]; body: unknown }[] = [];
   const json = (result: unknown, status = 200) => new Response(JSON.stringify({ success: true, result }), { status });
   const fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -36,7 +36,7 @@ export function fakeCloudflareApi() {
       return json(idp);
     }
     if (p.endsWith('/access/apps')) {
-      if (method === 'GET') return json(apps.map((a) => ({ id: a.id, domain: a.domain })));
+      if (method === 'GET') return json(apps.map((a) => ({ id: a.id, domain: a.domain, allowed_idps: a.allowed_idps })));
       const app = { id: `app-${apps.length + 1}`, aud: `aud-${apps.length + 1}`, domain: (body as { domain: string }).domain, body };
       apps.push(app);
       return json(app);
