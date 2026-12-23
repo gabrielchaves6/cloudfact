@@ -1,7 +1,7 @@
 /**
  * The Durable Object behind cloudfact's email-code sign-in: one per site, the same rules as the private
  * Stash's login service (stash-seedhost/login/stash_login.py), which keeps them in SQLite.
- *   - a code lasts 1 hour and takes 5 tries; a used code is gone;
+ *   - a code lasts 10 minutes and takes 5 tries; a used code is gone;
  *   - codes asked for one address: 5 per 15 minutes and 30 per day; 60 per 15 minutes for everyone;
  *   - an address with no access gets an unguessable code all the same, so the answers never tell which
  *     address has access.
@@ -12,7 +12,7 @@
  */
 export const LOGIN_STORE_JS = String.raw`
 // --- email-code sign-in state: one Durable Object per site ---
-const CODE_TTL = 3600; // seconds
+const CODE_TTL = 600; // seconds
 const CODE_TRIES = 5;
 const ADDRESS_LIMITS = [[900, 5], [86400, 30]]; // codes asked for one address: 5 per 15 min, 30 per day
 const ANYONE_LIMIT = [900, 60];

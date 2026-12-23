@@ -12,7 +12,17 @@ describe('sign-in by email: the code mailed through Resend and checked in the LO
   let dir: string;
   let mod: WorkerModule;
   let login: ReturnType<typeof fakeLoginNamespace>;
-  let mails: { headers: Headers; body: { from: string; to: string[]; subject: string; text: string; html: string } }[];
+  let mails: {
+    headers: Headers;
+    body: {
+      from: string;
+      to: string[];
+      subject: string;
+      text: string;
+      html: string;
+      attachments: { content_id: string; content: string }[];
+    };
+  }[];
   let resendStatus: number[];
   let accessCalls: number;
   let pendingWork: Promise<unknown>[];
@@ -34,7 +44,7 @@ describe('sign-in by email: the code mailed through Resend and checked in the LO
   };
   const enter = (request: string, code: string, extra: Record<string, unknown> = {}) =>
     postJson(mod.default, env(), HOST, 'enter', { request, code, remember: true, next: '/painel?a=1', ...extra }, {}, ctx);
-  const lastCode = () => /(\d{6})/.exec(mails[mails.length - 1].body.subject)![1];
+  const lastCode = () => /(\d{6})/.exec(mails[mails.length - 1].body.text)![1];
 
   beforeAll(async () => {
     ({ mod, dir } = await loadWorker(WORKER_SOURCE));
@@ -65,7 +75,7 @@ describe('sign-in by email: the code mailed through Resend and checked in the LO
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('mails a 6-digit code in the CloudFacts look, from CloudFact <onboarding@resend.dev>, and never touches Access', async () => {
+  it('mails a 6-digit code in the CloudFacts look, from Cloudfact <onboarding@resend.dev>, and never touches Access', async () => {
     const res = await ask(' Ana@Example.com ');
     expect(res.status).toBe(200);
     const data = (await res.json()) as { ok: boolean; request: string; message: string };
@@ -74,12 +84,19 @@ describe('sign-in by email: the code mailed through Resend and checked in the LO
     expect(data.message).toBe('Se este e-mail tiver acesso, o código chega em instantes. Confira também o spam.');
     expect(mails).toHaveLength(1);
     const mail = mails[0];
-    expect(mail.body.from).toBe('CloudFact <onboarding@resend.dev>');
+    expect(mail.body.from).toBe('Cloudfact <onboarding@resend.dev>');
     expect(mail.body.to).toEqual([OWNER]);
-    expect(mail.body.subject).toMatch(/^Seu código do CloudFact: \d{6}$/);
-    expect(mail.body.text).toContain('Vale por 1 hora.');
+    expect(mail.body.subject).toBe('Código de acesso · Site');
+    expect(mail.body.subject).not.toContain(lastCode());
+    expect(mail.body.html).toContain('cid:cloudfact-mark');
+    expect(mail.body.attachments[0].content_id).toBe('cloudfact-mark');
+    expect(mail.body.attachments[0].content.startsWith('iVBOR')).toBe(true);
+    expect(mail.body.html).not.toMatch(/\{\{|https?:\/\//);
+    expect(mail.body.html).toContain('Não compartilhe');
+    expect(mail.body.text).toContain('aba em que pediu o código');
+    expect(mail.body.text).toContain('vale por 10 minutos');
     expect(mail.body.html).toContain('background:#0d0d0d');
-    expect(mail.body.html).toContain('Seu código para entrar em site');
+    expect(mail.body.html).toContain('entrar em <strong style="color:#f4f4f1">Site</strong>');
     expect(mail.body.html).toContain(lastCode());
     expect(mail.headers.get('authorization')).toBe('Bearer re_test_key_123456');
     expect(mail.headers.get('idempotency-key')).toBe(`cloudfact-login-${data.request}`);
@@ -130,10 +147,10 @@ describe('sign-in by email: the code mailed through Resend and checked in the LO
     expect(late.headers.get('set-cookie')).toBeNull();
   });
 
-  it('a code lasts 1 hour', async () => {
+  it('a code lasts 10 minutes', async () => {
     const { request } = (await (await ask(OWNER)).json()) as { request: string };
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.now() + 3601 * 1000);
+    vi.setSystemTime(Date.now() + 601 * 1000);
     expect(((await (await enter(request, lastCode())).json()) as { error: string }).error).toBe('Código vencido. Peça um novo.');
   });
 
@@ -214,7 +231,9 @@ describe('sign-in by email: the code mailed through Resend and checked in the LO
     expect(((await res.json()) as { message: string }).message).toBe(
       'If this email has access, the code arrives in a moment. Check the spam folder too.',
     );
-    expect(mails[0].body.subject).toMatch(/^Your CloudFact code: \d{6}$/);
+    expect(mails[0].body.subject).toBe('Sign-in code · Site');
+    expect(mails[0].body.html).toContain('10 minutes');
+    expect(mails[0].body.text).toContain('Never share');
   });
 
   it('the app proxy Worker signs in the same way', async () => {

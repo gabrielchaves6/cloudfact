@@ -1,4 +1,4 @@
-/* global Request, Response, URL, crypto, Buffer, document, location, innerWidth */
+/* global Request, Response, URL, crypto, Buffer, fetch, document, location, innerWidth */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
@@ -52,6 +52,30 @@ test('only configured accounts and origins may enroll, and challenges expire or 
   assert.equal(keys.query('SELECT 1 FROM challenges').length, 0);
 });
 
+test('session grants are bound to origins and verifier, expire, redeem once and cannot survive logout', async () => {
+  const keys = registry();
+  const [source, target] = sites;
+  const session = { e: emails[0], sid: crypto.randomUUID(), r: 0, exp: Math.floor(Date.now() / 1000) + 900, authAt: 100 };
+  const issue = { action: 'sso-issue', origin: source, peer: target, challenge: '1'.repeat(64), session };
+  const grant = async () => (await (await invoke(keys, issue)).json()).ticket;
+  const accept = async (ticket, change = {}) =>
+    invoke(keys, { action: 'sso-redeem', origin: target, peer: source, challenge: issue.challenge, ticket, ...change });
+  assert.equal((await invoke(keys, { ...issue, peer: 'https://unauthorized.example.workers.dev' })).status, 403);
+  assert.equal((await invoke(keys, { ...issue, session: { ...session, e: 'unknown@example.com' } })).status, 403);
+  assert.equal((await accept(await grant(), { challenge: '0'.repeat(64) })).status, 403);
+  assert.equal((await accept(await grant(), { origin: source, peer: target })).status, 403);
+  const stale = await grant();
+  keys.sql.exec('UPDATE grants SET expires=0');
+  assert.equal((await accept(stale)).status, 403);
+  const ok = await grant();
+  assert.deepEqual((await (await accept(ok)).json()).session, session);
+  assert.equal((await accept(ok)).status, 403);
+  const pending = await grant();
+  await invoke(keys, { action: 'sso-revoke', origin: source, session });
+  assert.equal((await accept(pending)).status, 403);
+  assert.equal((await invoke(keys, issue)).status, 403);
+});
+
 test('browser enrolls after login, uses a passkey across apps, separates accounts and respects removal', async () => {
   const bundle = await build({
     entryPoints: ['../src/backends/workers/gate-worker.ts'],
@@ -73,7 +97,7 @@ test('browser enrolls after login, uses a passkey across apps, separates account
     const mail = {};
     async function fetch(url, init) {
       if (url !== RESEND) throw Error('Unexpected network call');
-      mail.pin = JSON.parse(init.body).subject.slice(-6);
+      mail.pin = JSON.parse(init.body).text.match(/[0-9]{6}/)[0];
       return new Response();
     }
     export {sessionCookie,mail};
@@ -150,7 +174,7 @@ test('browser enrolls after login, uses a passkey across apps, separates account
       const url = new URL(raw.url());
       const env = config[sites.indexOf(url.origin)];
       if (!env) return route.abort();
-      env.CLOUDFACT_ACCESS_EMAILS = members.join(',');
+      env.CLOUDFACT_ACCESS_EMAILS = (env.members || members).join(',');
       const request = new Request(url, { method: raw.method(), headers: await raw.allHeaders(), body: raw.postData() || undefined });
       const res = await worker.fetch(request, env, {});
       paths.push([url.pathname, res.status]);
@@ -178,12 +202,48 @@ test('browser enrolls after login, uses a passkey across apps, separates account
     await page.locator('#add').click();
     await page.getByText('Test device', { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    // An existing session on one site should go straight to the other site's passkey settings.
+    config[0].CLOUDFACT_SSO_PEERS = sites[1];
+    config[1].CLOUDFACT_SSO_PEERS = sites[0];
+    config[1].members = [guest];
+    await page.goto(sites[1] + '/.cloudfact/passkeys');
+    await page.locator('#email').waitFor();
+    assert.equal(await page.locator('#register').count(), 0);
+    delete config[1].members;
+    await page.reload();
+    await page.getByText('Test device', { exact: true }).waitFor();
+    const cookies = (await context.cookies()).filter((c) => c.name === 'cloudfact_session');
+    assert.equal(cookies.length, 2);
+    assert.notEqual(cookies[0].value, cookies[1].value);
+    assert.ok(cookies.every((c) => c.httpOnly && c.secure && !c.domain.startsWith('.')));
+    await page.goto(sites[1] + '/.cloudfact/passkeys/confirm');
+    await page.locator('#email').waitFor();
+    await page.locator('#passkey').click();
+    await page.getByText('Test device', { exact: true }).waitFor();
+    await page.evaluate(() => fetch('/.cloudfact/logout', { redirect: 'manual' }).then((r) => r.type));
+    await page.goto(sites[1] + '/');
+    await page.locator('#email').waitFor();
+    await page.goto(sites[0] + '/');
+    await page.locator('#email').waitFor();
+    // A signed cookie that predates session IDs may resume, but cannot authorize new credentials.
+    const legacy = await sessionCookie(config[0], emails[0], true, {});
+    await context.addCookies([
+      { name: 'cloudfact_session', value: legacy.split(';')[0].split('=')[1], url: sites[0], secure: true, httpOnly: true },
+    ]);
+    await page.goto(sites[1] + '/.cloudfact/passkeys');
+    await page.getByText('Verify your identity', { exact: true }).waitFor();
+    assert.equal(await page.locator('#register').count(), 0);
+    await context.clearCookies();
     await page.goto(sites[1] + '/private?tab=2');
     await page.locator('#remember').uncheck();
     await page.locator('#passkey').click();
     await page.getByText('account home', { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => location.search), '?tab=2');
     assert.equal((await context.cookies(sites[1])).find((c) => c.name === 'cloudfact_session').expires, -1);
+    await page.goto(sites[0] + '/private?view=work');
+    await page.getByText('account home', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => location.search), '?view=work');
+    assert.equal((await context.cookies(sites[0])).find((c) => c.name === 'cloudfact_session').expires, -1);
     await as(guest);
     await page.waitForLoadState('networkidle');
     assert.equal(await page.locator('#keys li').count(), 0);
@@ -201,7 +261,7 @@ test('browser enrolls after login, uses a passkey across apps, separates account
     await page.goto(sites[0] + '/');
     await page.locator('#passkey').click();
     await page.locator('#err').waitFor({ state: 'visible' });
-    assert.equal(paths.at(-1)[1], 403);
+    assert.ok(paths.some(([path, status]) => path === '/.cloudfact/keys/authenticate' && status === 403));
     assert.deepEqual(events, []);
   } finally {
     await browser.close();

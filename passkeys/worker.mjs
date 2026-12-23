@@ -30,19 +30,67 @@ export class CloudfactPasskeys {
     );
     this.sql.exec('CREATE TABLE IF NOT EXISTS users(owner TEXT PRIMARY KEY, handle TEXT UNIQUE)');
     this.sql.exec(
+      'CREATE TABLE IF NOT EXISTS grants(ticket TEXT PRIMARY KEY, source TEXT, target TEXT, challenge TEXT, claims TEXT, expires INTEGER)',
+    );
+    this.sql.exec('CREATE TABLE IF NOT EXISTS revoked(sid TEXT PRIMARY KEY, expires INTEGER)');
+    this.sql.exec(
       'CREATE TABLE IF NOT EXISTS credentials(id TEXT PRIMARY KEY, ref TEXT UNIQUE, owner TEXT, email TEXT, key BLOB, counter INTEGER, label TEXT, created INTEGER, used INTEGER)',
     );
   }
   query(sql, ...args) {
     return this.sql.exec(sql, ...args).toArray();
   }
+  // Called only by trusted Workers. Both the source and destination check their own email policy.
+  singleSignOn({ action, origin, peer, challenge, ticket, session }) {
+    const now = Date.now();
+    const current = (s) =>
+      s &&
+      this.accounts.has(s.e) &&
+      typeof s.sid === 'string' &&
+      s.sid.length > 0 &&
+      Number.isSafeInteger(s.exp) &&
+      s.exp > now / 1000 &&
+      !this.query('SELECT 1 FROM revoked WHERE sid=?', s.sid).length;
+    if (action === 'sso-valid') return Response.json({ ok: Boolean(current(session)) });
+    if (action === 'sso-revoke') {
+      if (!session?.sid) return denied();
+      this.sql.exec('DELETE FROM revoked WHERE expires<=?', now);
+      this.sql.exec('INSERT OR REPLACE INTO revoked VALUES(?,?)', session.sid, now + 400 * 86400000);
+      return Response.json({ ok: true });
+    }
+    if (origin === peer || !this.origins.has(peer) || !/^[a-f0-9]{64}$/.test(challenge)) return denied();
+    if (action === 'sso-issue') {
+      if (!current(session)) return denied();
+      this.sql.exec('DELETE FROM grants WHERE expires<=?', now);
+      if (this.query('SELECT count(*) AS n FROM grants')[0].n >= 512) return denied();
+      const grant = crypto.randomUUID();
+      const { e, r, exp, authAt, sid } = session;
+      this.sql.exec(
+        'INSERT INTO grants VALUES(?,?,?,?,?,?)',
+        grant,
+        origin,
+        peer,
+        challenge,
+        JSON.stringify({ e, r, exp, authAt, sid }),
+        now + 45000,
+      );
+      return Response.json({ ticket: grant });
+    }
+    if (action !== 'sso-redeem' || typeof ticket !== 'string') return denied();
+    const [row] = this.query('DELETE FROM grants WHERE ticket=? RETURNING *', ticket);
+    if (!row || row.source !== peer || row.target !== origin || row.challenge !== challenge || row.expires <= now) return denied();
+    const claims = JSON.parse(row.claims);
+    return current(claims) ? Response.json({ session: claims }) : denied();
+  }
   async fetch(request) {
     if (request.method !== 'POST') return denied();
     try {
-      const { origin, action, ticket, owner: email, session, credential, ref, label } = await request.json();
+      const body = await request.json();
+      const { origin, action, ticket, owner: email, session, credential, ref, label } = body;
       const url = new URL(origin);
       if (!this.origins.has(origin) || url.protocol !== 'https:' || url.origin !== origin || !url.hostname.endsWith('.' + this.rpID))
         return denied();
+      if (action.startsWith('sso-')) return this.singleSignOn(body);
       const login = action === 'login' || action === 'authenticate';
       const owner = login ? null : this.accounts.get(email);
       if (login ? email !== null || session !== null : !owner || !session) return denied();

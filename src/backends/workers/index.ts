@@ -6,6 +6,7 @@ import { readConfig } from '../../config.js';
 import { deployDir, readState, summarize, writeState } from '../../services/state.js';
 import { credentials, runWrangler } from '../../services/wrangler.js';
 import { WORKER_SOURCE, wranglerConfig } from './gate-worker.js';
+import { writeAccountWorker } from './account.js';
 import { PROXY_WORKER_SOURCE, proxyWranglerConfig } from './proxy-worker.js';
 import { accessContext, accessVars, deleteAccessApp, upsertAccessApp, workersSubdomain, type AccessApp } from '../../services/access.js';
 import { tagWorker } from '../../services/catalog.js';
@@ -129,7 +130,7 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
   const deployAccessWorker = (app: AccessApp) => {
     const workerDir = path.join(dir, 'worker');
     const args = ['deploy', '--config', path.join(workerDir, 'wrangler.jsonc'), ...accessVars(app)];
-    fs.writeFileSync(path.join(workerDir, 'wrangler.jsonc'), wranglerConfig(t.name, compatibilityDate, app.passkeys));
+    writeAccountWorker(workerDir, app, WORKER_SOURCE, wranglerConfig(t.name, compatibilityDate, app.passkeys));
     const values: Record<string, string> = { CLOUDFACT_SESSION_SECRET: sessionSecret(t.name) };
     if (control) {
       values.CLOUDFACT_API_TOKEN = control.token;
@@ -146,7 +147,6 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
     access = await upsertAccessApp(accessCtx, { name: t.name, domain, emails: t.access! });
     const workerDir = path.join(dir, 'worker');
     fs.mkdirSync(workerDir, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(path.join(workerDir, 'index.js'), WORKER_SOURCE);
     r = deployAccessWorker(access);
   } else if (t.private) {
     // gate worker in front of the assets (run_worker_first); key delivered as a secret after the deploy
@@ -286,13 +286,12 @@ export async function deployAccessProxy(t: AccessProxyTarget): Promise<{ url: st
   const workerDir = path.join(dir, 'worker');
   fs.mkdirSync(workerDir, { recursive: true, mode: 0o700 });
   const compatibilityDate = new Date().toISOString().slice(0, 10);
-  fs.writeFileSync(path.join(workerDir, 'index.js'), PROXY_WORKER_SOURCE);
   const logFile = path.join(dir, 'wrangler.log');
   const config = path.join(workerDir, 'wrangler.jsonc');
   const secrets: Record<string, string> = { CLOUDFACT_SESSION_SECRET: sessionSecret(t.name) };
   if (t.originKey) secrets.CLOUDFACT_ORIGIN_KEY = t.originKey;
   const deployOnce = (a: AccessApp) => {
-    fs.writeFileSync(config, proxyWranglerConfig(t.name, compatibilityDate, a.passkeys));
+    writeAccountWorker(workerDir, a, PROXY_WORKER_SOURCE, proxyWranglerConfig(t.name, compatibilityDate, a.passkeys));
     return deployWithSecrets(['deploy', '--config', config, ...accessVars(a), '--var', `CLOUDFACT_ORIGIN:${t.origin}`], secrets, {
       cfg,
       creds,

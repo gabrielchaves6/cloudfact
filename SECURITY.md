@@ -2,6 +2,9 @@
 
 ## Model
 
+- Shared sign-in requires opt-in at both sites. Only exact HTTPS peers can use the credentialed cross-origin route. The target generates a verifier in a Secure, HttpOnly, host-only cookie. Its digest and both origins bind a short-lived grant in the private registry. Redemption consumes the grant, checks the destination's policy and issues a new audience-specific cookie. The registry checks revocation on every linked request. Trust only Workers and applications that belong in the same security boundary.
+- The optional mail binding only accepts codes for configured applications and allowed recipients. Login codes expire after 10 minutes or five failed guesses. The email subject omits the code. The login store retains a hash and the permitted address. Delivery logs omit codes, addresses and API credentials.
+
 - The local static server binds to `127.0.0.1` only and is reachable from the internet solely through the Cloudflare tunnel. It serves files inside the published folder, refuses dotfiles, path traversal and non-GET methods, and never lists `$HOME` or `/`.
 - Every deploy is private by default (`--public` opts out): the gate protects every route behind an HttpOnly, Secure cookie obtained from a 256-bit key carried in the URL fragment (`#key=…`), which browsers do not send to servers or logs. Keys are compared in constant time, can expire (`--expires`) and can be rotated at runtime (`cloudfact rotate`), which invalidates the old link and every session at once. `POST /api/session` is rate-limited per visitor IP (`CF-Connecting-IP`) and failures are logged.
 - The reverse proxy (`expose`) discards client-supplied `X-Forwarded-*`/`X-Real-IP` and sets them from Cloudflare's `CF-Connecting-IP`, so the app sees the real visitor IP. WebSocket upgrades go through the same gate.

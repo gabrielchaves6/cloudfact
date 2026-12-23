@@ -195,7 +195,7 @@ async function keyRoute(request,env,url){
     });
     if(action==='authenticate'){
       if(!allowedEmails(env).includes(result.email))return reply(403,null);
-      return jsonReply(200,{next:safeNext(input.next)},{'set-cookie':await sessionCookie(env,result.email,input.remember!==false)});
+      return jsonReply(200,{next:safeNext(input.next)},{'set-cookie':await freshSession(request,env,url,result.email,input.remember!==false)});
     }
     if(action==='list')return jsonReply(200,{keys:result.keys});
     if(result.full)return jsonReply(200,{full:true});
