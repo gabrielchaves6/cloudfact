@@ -254,9 +254,13 @@ export async function publishCatalog(
   opts: { name?: string; project?: string; access?: string[]; public?: boolean; title?: string } = {},
 ): Promise<DeployResult> {
   const c = await readCatalog();
-  const access = opts.access ?? (opts.public ? undefined : ((await accountEmail()) ?? undefined));
   const states = new Map(listDeploys().map((s) => [s.name, s]));
-  const name = slug(opts.name ?? readConfig().catalogDeploy ?? 'cloudfacts');
+  const catalogName = readConfig().catalogDeploy;
+  const name = slug(opts.name ?? catalogName ?? 'cloudfacts');
+  // A background refresh has no --access argument. Keep the existing catalog policy, including owner aliases.
+  const existing = catalogName === name ? states.get(name)?.access : undefined;
+  const members = existing?.passkeys && existing.emails.length ? existing.emails : undefined;
+  const access = opts.access ?? (opts.public ? undefined : (members ?? (await accountEmail()) ?? undefined));
   withLocalSecrets(c, states, Boolean(access));
   // behind sign-in, the page is also where things get turned off: its Worker needs the API token for that
   const token = credentials()?.token;

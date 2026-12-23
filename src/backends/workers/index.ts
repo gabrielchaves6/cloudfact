@@ -129,6 +129,7 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
   const deployAccessWorker = (app: AccessApp) => {
     const workerDir = path.join(dir, 'worker');
     const args = ['deploy', '--config', path.join(workerDir, 'wrangler.jsonc'), ...accessVars(app)];
+    fs.writeFileSync(path.join(workerDir, 'wrangler.jsonc'), wranglerConfig(t.name, compatibilityDate, app.passkeys));
     const values: Record<string, string> = { CLOUDFACT_SESSION_SECRET: sessionSecret(t.name) };
     if (control) {
       values.CLOUDFACT_API_TOKEN = control.token;
@@ -146,7 +147,6 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
     const workerDir = path.join(dir, 'worker');
     fs.mkdirSync(workerDir, { recursive: true, mode: 0o700 });
     fs.writeFileSync(path.join(workerDir, 'index.js'), WORKER_SOURCE);
-    fs.writeFileSync(path.join(workerDir, 'wrangler.jsonc'), wranglerConfig(t.name, compatibilityDate));
     r = deployAccessWorker(access);
   } else if (t.private) {
     // gate worker in front of the assets (run_worker_first); key delivered as a secret after the deploy
@@ -287,18 +287,19 @@ export async function deployAccessProxy(t: AccessProxyTarget): Promise<{ url: st
   fs.mkdirSync(workerDir, { recursive: true, mode: 0o700 });
   const compatibilityDate = new Date().toISOString().slice(0, 10);
   fs.writeFileSync(path.join(workerDir, 'index.js'), PROXY_WORKER_SOURCE);
-  fs.writeFileSync(path.join(workerDir, 'wrangler.jsonc'), proxyWranglerConfig(t.name, compatibilityDate));
   const logFile = path.join(dir, 'wrangler.log');
   const config = path.join(workerDir, 'wrangler.jsonc');
   const secrets: Record<string, string> = { CLOUDFACT_SESSION_SECRET: sessionSecret(t.name) };
   if (t.originKey) secrets.CLOUDFACT_ORIGIN_KEY = t.originKey;
-  const deployOnce = (a: AccessApp) =>
-    deployWithSecrets(['deploy', '--config', config, ...accessVars(a), '--var', `CLOUDFACT_ORIGIN:${t.origin}`], secrets, {
+  const deployOnce = (a: AccessApp) => {
+    fs.writeFileSync(config, proxyWranglerConfig(t.name, compatibilityDate, a.passkeys));
+    return deployWithSecrets(['deploy', '--config', config, ...accessVars(a), '--var', `CLOUDFACT_ORIGIN:${t.origin}`], secrets, {
       cfg,
       creds,
       cwd: workerDir,
       logFile,
     });
+  };
   // The Access app (and its AUD) must exist before the Worker goes live: the Worker verifies against it.
   let access = await upsertAccessApp(ctx, {
     name: t.name,

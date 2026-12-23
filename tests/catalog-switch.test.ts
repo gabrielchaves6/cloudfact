@@ -83,6 +83,17 @@ describe('the switch on the catalog page', () => {
     expect(JSON.parse(secrets.CLOUDFACT_CONTROL_TARGETS)).toEqual({ workers: ['site'], tunnels: {} });
   });
 
+  it('preserves the exact catalog allowlist on refresh and honors an explicit change', async () => {
+    const { publishCatalog } = await import('../src/cloudfact.js');
+    const file = path.join(home, 'passkeys.json');
+    fs.writeFileSync(file, JSON.stringify({ origins: ['https://cloudfacts.example-sub.workers.dev'] }));
+    const members = ['owner@example.com', 'alias@example.com'];
+    await publishCatalog({ name: 'cloudfacts', access: members });
+    expect((await publishCatalog({ name: 'cloudfacts' })).access?.emails).toEqual(members);
+    expect((await publishCatalog({ name: 'cloudfacts', access: members.slice(0, 1) })).access?.emails).toEqual(members.slice(0, 1));
+    fs.unlinkSync(file);
+  });
+
   it('a catalog open to anyone has no switch and no token', async () => {
     const { publishCatalog } = await import('../src/cloudfact.js');
     fs.rmSync(`${log}.secrets`, { force: true });

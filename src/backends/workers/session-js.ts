@@ -1,8 +1,7 @@
 /**
  * cloudfact's own sign-in, for the Workers that sit behind Cloudflare Access (asset gate and app proxy).
  *
- * A passkey opens the team's official Access login on an explicit click. Cloudflare handles enrollment,
- * recovery and user verification. Only its verified assertion can start a session on that path.
+ * A passkey click only authenticates. Enrollment requires a recently authenticated Cloudfact session.
  * The email option follows the same flow as the private Stash's entry: the email ("Get a code",
  * plus a "Remember me" box), then the 6-digit code from the email; the request stays in the browser for the
  * code's lifetime, because a phone often reloads the page on the way to the inbox and back. Two ways to get
@@ -26,16 +25,17 @@
  * secret changes, or on /.cloudfact/logout. Embedded after ACCESS_JS (uses enc, reply, b64url, verifyToken).
  */
 import { MARK, PAGE_HEAD } from '../tunnel/gate.js';
+import { PASSKEY_JS, PASSKEY_LOGIN } from './passkey-js.js';
 
 /** The page's script, as in the Stash's login/entrar.js: the steps, the request kept on this device, errors. */
 const PAGE_JS = String.raw`(() => {
   const PENDING = "cloudfact.loginRequest";
   const $ = (selector) => document.querySelector(selector);
   const box = $("#lock"), say = box.dataset;
-  const next = location.pathname + location.search;
+  const next = location.pathname === "/.cloudfact/passkeys/confirm" ? "/.cloudfact/passkeys" : location.pathname + location.search;
   const pending = {
     read() { try { const p = JSON.parse(localStorage.getItem(PENDING) || "null"); return p && p.request && p.until > Date.now() ? p : null; } catch { return null; } },
-    save(value) { try { localStorage.setItem(PENDING, JSON.stringify(Object.assign({}, value, { until: Date.now() + 3600000 }))); } catch {} },
+    save(value, ttl) { try { localStorage.setItem(PENDING, JSON.stringify(Object.assign({}, value, { until: Date.now() + ttl }))); } catch {} },
     clear() { try { localStorage.removeItem(PENDING); } catch {} },
   };
   async function post(route, payload) {
@@ -50,16 +50,7 @@ const PAGE_JS = String.raw`(() => {
   }
   let asked = pending.read();
   const passkey = $("#passkey");
-  if (passkey) {
-    const updateLink = () => {
-      const target = new URL(passkey.href);
-      target.searchParams.set("remember", $("#remember").checked ? "1" : "");
-      passkey.href = target.href;
-    };
-    $("#remember").addEventListener("change", updateLink);
-    passkey.addEventListener("click", updateLink);
-    window.addEventListener("pageshow", updateLink);
-  }
+  ${PASSKEY_LOGIN}
   function show(step, message) {
     const code = step === "code";
     $("#title").textContent = code ? say.check : say.site;
@@ -82,7 +73,7 @@ const PAGE_JS = String.raw`(() => {
     const email = $("#email").value.trim(), remember = $("#remember").checked;
     const data = await post("code", { email, remember, next });
     asked = { request: data.request, email, remember };
-    pending.save(asked);
+    pending.save(asked,data.ttl || 600000);
     $("#codeForm").reset();
     show("code", data.message);
   }));
@@ -101,12 +92,11 @@ const PAGE_JS = String.raw`(() => {
   if (asked) { $("#email").value = asked.email; $("#remember").checked = asked.remember !== false; show("code"); } else show("email");
 })();`;
 
-// A link keeps the authentication ceremony on the Access team's origin across all sites.
-const PASSKEY_HTML = `<a id="passkey" href="{{login}}" aria-describedby="passkeyHelp">
+const PASSKEY_HTML = `<div class="divider" id="keyDivider">{{or}}</div>
+<button type="button" id="passkey">
 <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="9" cy="7.4" r="3.5"/><path d="M2 20v-1.5C2 15.8 5 14 9 14q2 0 3.4.6"/><circle cx="18" cy="12.5" r="3.2"/><path d="M18 16v5m0-2h2"/></svg>
-{{passkey}}</a><p id="passkeyHelp">{{passkeyHelp}}</p>
-<div class="divider">{{or}}</div>`;
+{{passkey}}</button>`;
 
 /** The page; {{…}} slots are filled per request (language from Accept-Language). */
 const PAGE_HTML = `${PAGE_HEAD.replace('lang="en"', 'lang="{{lang}}"')}<style>
@@ -123,25 +113,22 @@ input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#f4f4f1}
 button{font:inherit;cursor:pointer;border:0;border-radius:10px}
 form button,#passkey{box-sizing:border-box;width:100%;padding:.75rem 1rem;background:#f4f4f1;color:#0d0d0d;font-weight:500}
 form button{margin-top:1rem}
-#passkey{display:flex;align-items:center;justify-content:center;gap:.55rem;border-radius:10px;text-decoration:none}
-#passkey:hover{background:#fff}#passkey:focus-visible{outline:2px solid #f4f4f1;outline-offset:3px}
-#passkeyHelp{font-size:13px;text-align:center;margin:.65rem auto 0;color:#b9b9b4;line-height:1.45}
+#passkey{display:flex;align-items:center;justify-content:center;gap:.55rem;margin:0;background:#1b1b19;color:#f4f4f1;border:1px solid #393936}
+#passkey:hover{background:#252523}
 .divider{display:flex;align-items:center;gap:.8rem;margin:1rem 0 .75rem;font-size:13px;color:#aaa9a4}
 .divider:before,.divider:after{content:"";flex:1;height:1px;background:#30302e}
-#passkey~button{background:#1b1b19;color:#f4f4f1;border:1px solid #393936}
-#passkey~button:hover{background:#252523}
 button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid #f4f4f1;outline-offset:3px}
 #hint{margin:.1rem 0 0;font-size:14.5px;color:#8e8e89;overflow-wrap:anywhere}
 #msg,#err{margin:.9rem 0 0;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}#msg{color:#b9b9b4}#err{color:#ff8a80}
 #msg:empty,#err:empty{display:none}
 .alt{display:block;margin:1rem auto 0;background:none;padding:.3rem;text-align:center;font-size:14px;color:#8e8e89}
 [hidden]{display:none!important}
-</style><body><div class="box" id="lock" data-site="{{site}}" data-check="{{check}}" data-offline="{{offline}}" data-failed="{{failed}}">
+</style><body><div class="box" id="lock" data-site="{{site}}" data-check="{{check}}" data-offline="{{offline}}" data-failed="{{failed}}" data-cancelled="{{cancelled}}" data-key-error="{{keyError}}">
 <img src="${MARK}" alt=""><h1 id="title">{{site}}</h1><p id="hint" hidden></p>
-<form id="emailForm" hidden>{{passkeySection}}<label class="field" for="email">{{yourEmail}}</label>
+<form id="emailForm" hidden><label class="field" for="email">{{yourEmail}}</label>
 <input id="email" type="email" autocomplete="email" required maxlength="254" spellcheck="false" autocapitalize="none" placeholder="{{placeholder}}">
 <label class="check"><input id="remember" type="checkbox" checked>{{remember}}</label>
-<button type="submit">{{getCode}}</button></form>
+<button type="submit">{{getCode}}</button>{{passkeySection}}</form>
 <form id="codeForm" hidden><label class="field" for="code">{{emailCode}}</label>
 <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required placeholder="000 000">
 <button type="submit">{{signin}}</button></form>
@@ -178,7 +165,7 @@ const PASSKEY_HTML = ${JSON.stringify(PASSKEY_HTML)};
 const MAIL_HTML = ${JSON.stringify(MAIL_HTML)};
 const TEXT = {
   en: { yourEmail: 'Your email', placeholder: 'you@example.com', remember: 'Remember me', getCode: 'Get a code', check: 'Check your email',
-    passkey: 'Sign in with a passkey', passkeyHelp: 'Use or create a passkey on the Cloudflare Access page.', or: 'or',
+    passkey: 'Log in with a passkey', cancelled: 'Login cancelled. You can still use an email code.', keyError: 'Could not verify this passkey. Use an email code instead.', or: 'or',
     emailCode: 'Code from the email', signin: 'Sign in', other: 'Use another email', official: 'Sign in through Cloudflare',
     noscript: 'This page needs JavaScript to sign you in.', offline: 'Could not connect. Check the connection and try again.',
     failed: 'Could not finish. Try again.', generic: 'If this email has access, the code arrives in a moment. Check the spam folder too.',
@@ -188,7 +175,7 @@ const TEXT = {
     accessDown: 'Could not ask Cloudflare for a code', notReady: 'Sign-in is not set up for this site yet.',
     subject: 'Your CloudFact code: ', intro: 'Your sign-in code for ', valid: 'Valid for 1 hour.' },
   pt: { yourEmail: 'Seu e-mail', placeholder: 'voce@exemplo.com', remember: 'Lembrar meu login', getCode: 'Receber um código', check: 'Confira seu e-mail',
-    passkey: 'Entrar com passkey', passkeyHelp: 'Use ou crie uma passkey na página do Cloudflare Access.', or: 'ou',
+    passkey: 'Entrar com passkey', cancelled: 'Login cancelado. Você pode usar o código por e-mail.', keyError: 'Não foi possível verificar a passkey. Use o código por e-mail.', or: 'ou',
     emailCode: 'Código do e-mail', signin: 'Entrar', other: 'Usar outro e-mail', official: 'Entrar pelo Cloudflare',
     noscript: 'Esta página precisa de JavaScript para entrar.', offline: 'Não foi possível conectar. Confira a conexão e tente de novo.',
     failed: 'Não foi possível concluir. Tente de novo.', generic: 'Se este e-mail tiver acesso, o código chega em instantes. Confira também o spam.',
@@ -223,9 +210,11 @@ async function sessionKey(secret) {
 function allowedEmails(env) {
   return (env.CLOUDFACT_ACCESS_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 }
-async function sessionCookie(env, email, remember) {
+async function sessionCookie(env, email, remember, previous) {
   const now = Math.floor(Date.now() / 1000);
   const claims = { e: email, a: env.CLOUDFACT_ACCESS_AUD, r: remember ? 1 : 0, iat: now, exp: now + (remember ? REMEMBER_FOR : SESSION_FOR) };
+  claims.authAt = previous ? previous.authAt || 0 : now;
+  claims.sid = previous ? previous.sid : crypto.randomUUID();
   const body = toB64url(enc.encode(JSON.stringify(claims)));
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await sessionKey(env.CLOUDFACT_SESSION_SECRET), enc.encode(body)));
   return SESSION_COOKIE + '=' + body + '.' + toB64url(sig) + '; Path=/; HttpOnly; Secure; SameSite=Lax' + (remember ? '; Max-Age=' + REMEMBER_FOR : '');
@@ -249,6 +238,7 @@ async function readSession(request, env) {
 }
 /** Where to go after signing in: a path on this site, never another host and never back into sign-in. */
 function safeNext(value) {
+  if (value === KEYS_PAGE) return value;
   if (typeof value !== 'string' || value.length > 2048 || value[0] !== '/' || value[1] === '/' || /[\\\u0000-\u001f]/.test(value) || value.startsWith('/.cloudfact/')) return '/';
   return value;
 }
@@ -261,18 +251,19 @@ const siteOf = (url) => url.host.split('.')[0];
 function officialUrl(next, remember) {
   return LOGIN_PATH + '?' + new URLSearchParams({ remember: remember ? '1' : '', next }).toString();
 }
+const LOGIN_HEADERS = {
+  'content-type': 'text/html; charset=utf-8',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; connect-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+};
+${PASSKEY_JS}
 function loginPage(request, url, env) {
   const lang = langOf(request);
-  const login = officialUrl(safeNext(url.pathname + url.search), true);
-  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url), login });
-  const page = PAGE_HTML.replace('{{passkeySection}}', env.CLOUDFACT_PASSKEYS === '1' ? PASSKEY_HTML : '');
+  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url) });
+  const page = PAGE_HTML.replace('{{passkeySection}}', keyEnabled(env) ? PASSKEY_HTML : '');
   const html = page.replace(/\{\{(\w+)\}\}/g, (_, k) => escapeHtml(slots[k] === undefined ? '' : slots[k]));
-  return reply(200, html, {
-    'content-type': 'text/html; charset=utf-8',
-    'content-security-policy': "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-    'referrer-policy': 'no-referrer',
-    'x-content-type-options': 'nosniff',
-  });
+  return reply(200, html, LOGIN_HEADERS);
 }
 const jsonReply = (status, body, headers) => reply(status, JSON.stringify(body), { 'content-type': 'application/json; charset=utf-8', ...headers });
 /** The address as the Stash takes it: trimmed, case-folded, and shaped like an address; otherwise null. */
@@ -374,7 +365,8 @@ async function askCode(request, env, ctx, url, t, lang, payload) {
       nonce = null;
     }
     if (!nonce) return jsonReply(502, { error: t.accessDown, official: officialUrl(next, remember) });
-    return jsonReply(200, { ok: true, request: nonce, message: t.generic });
+    const guidance = lang==='pt' ? 'Use o código mais recente nesta aba em até 10 minutos.' : 'Use the newest code in this tab within 10 minutes.';
+    return jsonReply(200, { ok: true, request: nonce, message: t.generic + ' ' + guidance });
   }
   const id = newRequest();
   const code = newCode();
@@ -389,7 +381,7 @@ async function askCode(request, env, ctx, url, t, lang, payload) {
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(sending);
     else await sending;
   }
-  return jsonReply(200, { ok: true, request: id, message: t.generic });
+  return jsonReply(200, { ok: true, request: id, message: t.generic, ttl: 3600000 });
 }
 /** POST /.cloudfact/enter {request, code, remember, next} → { ok, next } plus the session cookie. */
 async function enterCode(request, env, url, t, payload) {
@@ -439,6 +431,7 @@ async function enterCode(request, env, url, t, payload) {
  * through, with a fresh cookie to send back (or null).
  */
 async function signIn(request, env, url, ctx) {
+  if(url.pathname.startsWith(KEYS_API))return {response:await keyRoute(request,env,url)};
   if (url.pathname === LOGIN_PATH) {
     // Cloudflare Access guards this one path: a request only gets here signed in, with its token
     let claims = false;
@@ -482,9 +475,15 @@ async function signIn(request, env, url, ctx) {
     }
   }
   const session = await readSession(request, env);
+  if (url.pathname === KEYS_PAGE || url.pathname === KEYS_PAGE + '/confirm') {
+    if(!keyEnabled(env))return {response:reply(404,null)};
+    if(request.method!=='GET')return {response:reply(405,null,{allow:'GET'})};
+    if(!session||url.pathname!==KEYS_PAGE)return {response:loginPage(request,url,env)};
+    return {response:keyPage(request,url,session)};
+  }
   if (session) {
     const stale = session.r === 1 && Math.floor(Date.now() / 1000) - session.iat > RENEW_AFTER;
-    return { renew: stale ? await sessionCookie(env, session.e, true) : null };
+    return { renew: stale ? await sessionCookie(env, session.e, true, session) : null };
   }
   if (request.method === 'GET' && (request.headers.get('accept') || '').includes('text/html')) return { response: loginPage(request, url, env) };
   return { response: reply(401, 'cloudfact: not signed in. Open https://' + url.host + '/ to sign in.', { 'content-type': 'text/plain' }) };

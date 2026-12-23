@@ -79,3 +79,10 @@ export const LOGIN_STORE_CONFIG = {
   durable_objects: { bindings: [{ name: 'LOGIN', class_name: 'CloudfactLogin' }] },
   migrations: [{ tag: 'login-v1', new_sqlite_classes: ['CloudfactLogin'] }],
 };
+
+export function loginBindings(passkeys: boolean) {
+  return [
+    ...LOGIN_STORE_CONFIG.durable_objects.bindings,
+    ...(passkeys ? [{ name: 'CLOUDFACT_KEYS', class_name: 'CloudfactPasskeys', script_name: 'cloudfact-passkeys' }] : []),
+  ];
+}

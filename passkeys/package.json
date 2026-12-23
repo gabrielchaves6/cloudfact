@@ -1,0 +1,19 @@
+{
+  "name": "cloudfact-passkeys",
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.19"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "14.2.1"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261217.1",
+    "playwright-core": "1.66.1"
+  }
+}

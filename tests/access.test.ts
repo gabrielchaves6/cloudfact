@@ -99,10 +99,12 @@ describe('Cloudflare Access', () => {
     }
   });
 
-  it('offers the team passkey provider on redeploy while respecting restricted login methods', async () => {
+  it('binds the private registry only for configured origins and preserves Access provider restrictions', async () => {
     const { deploy } = await import('../src/cloudfact.js');
     const app = api.state.apps[0];
     api.state.idps.push({ id: 'keys', type: 'passkeys' });
+    const file = path.join(home, 'passkeys.json');
+    fs.writeFileSync(file, JSON.stringify({ origins: ['https://team-site.example-sub.workers.dev'] }));
     const redeploy = () => deploy({ path: site, name: 'team-site', backend: 'workers', access: ['carol@example.com'] });
     const log = () => fs.readFileSync(path.join(home, 'wrangler.log'), 'utf8').trim().split('\n').at(-1);
     expect((await redeploy()).access?.passkeys).toBe(true);
@@ -111,6 +113,13 @@ describe('Cloudflare Access', () => {
       policies: [{ decision: 'allow', include: [{ email: { email: 'carol@example.com' } }] }],
     });
     expect(log()).toContain('--var CLOUDFACT_PASSKEYS:1');
+    const config = JSON.parse(fs.readFileSync(path.join(home, 'deploys', 'team-site', 'worker', 'wrangler.jsonc'), 'utf8'));
+    expect(config.durable_objects.bindings).toContainEqual({
+      name: 'CLOUDFACT_KEYS',
+      class_name: 'CloudfactPasskeys',
+      script_name: 'cloudfact-passkeys',
+    });
+    fs.unlinkSync(file);
     app.allowed_idps = [api.state.idps[0].id];
     expect((await redeploy()).access?.passkeys).toBeFalsy();
     expect(app.body).toMatchObject({ allowed_idps: app.allowed_idps, auto_redirect_to_identity: true });

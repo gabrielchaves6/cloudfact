@@ -78,7 +78,8 @@ describe('sign-in before a Resend key is set: the same page, with Access mailing
     expect(await res.json()).toEqual({
       ok: true,
       request: NONCE,
-      message: 'Se este e-mail tiver acesso, o código chega em instantes. Confira também o spam.',
+      message:
+        'Se este e-mail tiver acesso, o código chega em instantes. Confira também o spam. Use o código mais recente nesta aba em até 10 minutos.',
     });
     const asked = new URL(calls[0].url);
     expect(asked.searchParams.get('kid')).toBe(AUD);

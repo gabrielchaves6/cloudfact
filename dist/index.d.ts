@@ -3,19 +3,13 @@ import { ZodRawShape, z } from 'zod';
 
 declare const VERSION: string;
 
-/**
- * Cloudflare Access (Zero Trust) in front of Workers deploys: identity-based sign-in (one-time email
- * code by default) without owning a domain. Talks to the Cloudflare API with an API token; the wrangler
- * OAuth login has no Access scopes, so `cloudfact login --token` is required for this feature.
- */
-
 interface AccessApp {
     appId: string;
     aud: string;
     domain: string;
     emails: string[];
     teamDomain: string;
-    /** The official Access login page offers passkeys for this application. */
+    /** This origin uses the private Cloudfact credential registry. */
     passkeys?: boolean;
 }
 

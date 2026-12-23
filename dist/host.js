@@ -1,9 +1,9 @@
 import { createRequire as __cloudfactRequire } from 'node:module'; const require = __cloudfactRequire(import.meta.url);
 
 // src/backends/tunnel/host.ts
-import fs7 from "fs";
+import fs8 from "fs";
 import http2 from "http";
-import path6 from "path";
+import path7 from "path";
 import { spawn } from "child_process";
 
 // src/config.ts
@@ -128,8 +128,8 @@ function patchState(name2, patch) {
 
 // src/backends/workers/index.ts
 import crypto2 from "crypto";
-import fs5 from "fs";
-import path4 from "path";
+import fs6 from "fs";
+import path5 from "path";
 
 // src/services/wrangler.ts
 import fs4 from "fs";
@@ -456,15 +456,212 @@ async function verifyToken(token, team, aud) {
 }
 `;
 
+// src/backends/workers/passkey-js.ts
+var browser = String.raw`
+async function keyAction(action, body = {}) {
+  const res = await fetch('/.cloudfact/keys/' + action, {
+    method:'POST', credentials:'same-origin', cache:'no-store',
+    headers:{'content-type':'application/json','x-cloudfact-keys':'1'}, body:JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(res.status === 401 ? 'session' : 'failed');
+  return res.json();
+}
+function canUseKeys() {
+  return !!window.PublicKeyCredential?.parseCreationOptionsFromJSON && !!window.PublicKeyCredential?.parseRequestOptionsFromJSON;
+}
+`;
+var PASSKEY_LOGIN = browser + String.raw`
+if (passkey) {
+  if (!canUseKeys()) { passkey.hidden = true; $("#keyDivider").hidden = true; }
+  passkey.addEventListener("click", async () => {
+    if (passkey.disabled) return;
+    passkey.disabled = true;
+    $("#msg").textContent = ""; $("#err").textContent = "";
+    try {
+      const {options} = await keyAction('login');
+      const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options);
+      const credential = await navigator.credentials.get({publicKey});
+      const data = await keyAction('authenticate', { credential:credential.toJSON(), next, remember:$("#remember").checked });
+      pending.clear();
+      location.replace(data.next);
+    } catch (error) {
+      $("#err").textContent = error.name === 'NotAllowedError' ? say.cancelled : say.keyError;
+    } finally { passkey.disabled = false; }
+  });
+}
+`;
+var manage = browser + String.raw`
+const $ = (s) => document.querySelector(s);
+const t = JSON.parse($("#labels").textContent);
+function notify(message, failure=false) {
+  $("#status").textContent=message;
+  $("#status").classList.toggle("error",failure);
+}
+function failed(error){
+  if(error.message === 'session'){ location.reload(); return; }
+  notify(error.name==='NotAllowedError'?t.cancelled:error.name==='InvalidStateError'?t.existing:t.failure,true);
+}
+async function showKeys(){
+  const {keys}=await keyAction("list");
+  const list=$("#keys");
+  list.replaceChildren();
+  for(const key of keys){
+    const row=document.createElement('li');
+    const name=document.createElement('strong');
+    name.textContent=key.label;
+    const time=document.createElement('small');
+    time.textContent=(key.used ? t.last : t.created) + ' ' + new Date(key.used || key.created).toLocaleDateString(document.documentElement.lang);
+    const action=document.createElement('button');
+    action.className="remove";
+    action.type="button";
+    action.textContent=t.remove;
+    action.setAttribute('aria-label',t.remove+' '+key.label);
+    action.addEventListener('click', async () => {
+      if(!confirm(t.confirm+' '+key.label+'?'))return;
+      action.disabled=true;
+      try {
+        await keyAction('remove',{ref:key.ref});
+        notify(t.removed);
+        await showKeys();
+      }catch(error){failed(error);action.disabled=false}
+    });
+    row.append(name,time,action);
+    list.append(row);
+  }
+  list.hidden=!keys.length;
+}
+const form=$("#register");
+if(form){
+  const add=$("#add");
+  if(!canUseKeys()){add.disabled=true;notify(t.browser,true)}
+  form.addEventListener("submit",async (event)=>{
+    event.preventDefault();
+    const label=$("#name").value.trim() || t.defaultName;
+    add.disabled=true;
+    notify(t.wait);
+    try{
+      const data=await keyAction('register');
+      if(data.full){notify(t.full,true);return}
+      const publicKey=PublicKeyCredential.parseCreationOptionsFromJSON(data.options);
+      const credential=await navigator.credentials.create({publicKey});
+      await keyAction('save',{credential:credential.toJSON(),label});
+      form.reset();
+      notify(t.done);
+      await showKeys();
+    }catch(error){failed(error)}
+    finally{add.disabled=false}
+  });
+  showKeys().catch(failed);
+}
+`;
+var markup = `${PAGE_HEAD.replace('lang="en"', 'lang="{{lang}}"')}<style>
+*{box-sizing:border-box}
+.box{width:min(100%,26rem);min-width:0;padding:2rem 1.5rem}
+h1{font-size:24px;margin:.65rem 0 .25rem}
+p{font-size:14px;line-height:1.55;color:#aaa9a4}
+label{display:block;text-align:left;font-size:14px;color:#ccc;margin:1.45rem 0 .4rem}
+input,button,.action{display:block;width:100%;font:inherit;border-radius:10px;padding:.7rem .85rem;border:0}
+button,.action{cursor:pointer;color:#141413;background:#f4f4f1;font-weight:500;margin-top:.75rem;text-decoration:none}
+button:disabled{opacity:.6;cursor:default}
+input{background:#161615;border:1px solid #383837;color:inherit}
+#keys{padding:0;margin:1.4rem 0 1rem}
+li{display:grid;text-align:left;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:.15rem 1rem;border-bottom:1px solid #2c2c2a;padding:.9rem 0}
+strong{overflow-wrap:anywhere;font-size:15px;font-weight:500}
+small{font-size:13px;color:#aaa9a4}
+.remove{background:transparent;color:#ff998e;border:1px solid #54342f;padding:.4rem .65rem;grid-area:1/2/3;font-size:13px;margin:0}
+#status:not(:empty){margin-top:.85rem;color:#81d9ad}
+#status.error:not(:empty){color:#ff998e}
+.back{display:inline-block;padding:.45rem;color:#d6d6d1;font-size:14px;margin-top:1.05rem;text-decoration:none}
+a:hover{text-decoration:underline} [hidden]{display:none!important}
+</style><body><main class="box">
+<img src="${MARK}" alt="Cloudfact"><h1>Passkeys</h1>
+<p>{{description}}</p>
+{{content}}
+<p id="status" role="status" aria-live="polite"></p>
+<a class="back" href="/">\u2190 {{back}} {{site}}</a>
+</main><script type="application/json" id="labels">{{labels}}</script><script>${manage}</script></body></html>`;
+var PASSKEY_JS = String.raw`
+const KEYS_PAGE='/.cloudfact/passkeys';
+const KEYS_API='/.cloudfact/keys/';
+const KEY_TICKET='__Host-cloudfact_challenge';
+const keyEnabled=env=>env.CLOUDFACT_PASSKEYS==='1' && !!env.CLOUDFACT_KEYS;
+const management=${JSON.stringify(markup)};
+const keyLabels={
+ en:{description:'Use a fingerprint, face scan or device PIN to log in to Cloudfact apps. Email codes stay available.',
+ stale:'Please verify your identity again before changing your passkeys.', verify:'Verify your identity',back:'Back to',
+ label:'Passkey name (optional)',defaultName:'My passkey',add:'Register passkey',remove:'Remove',confirm:'Remove this passkey from Cloudfact',removed:'Passkey removed.',
+ last:'Last used',created:'Added',wait:'Follow the instructions on your device.',done:'Passkey registered. You can use it next time you log in.',
+ browser:'Update your browser to register a passkey.',existing:'This passkey is already registered.',cancelled:'Passkey registration cancelled.',
+ full:'Remove an old passkey before adding another.',failure:'Could not update your passkeys. Reload this page and try again.'},
+ pt:{description:'Use a digital, o rosto ou o PIN do dispositivo para entrar nos apps do Cloudfact. Você ainda pode usar o código por e-mail.',
+ stale:'Confirme sua identidade novamente antes de alterar suas passkeys.',verify:'Confirmar identidade',back:'Voltar para',
+ label:'Nome da passkey (opcional)',defaultName:'Minha passkey',add:'Cadastrar passkey',remove:'Remover',confirm:'Remover esta passkey do Cloudfact',removed:'Passkey removida.',
+ last:'Último uso',created:'Criada em',wait:'Siga as instruções do seu dispositivo.',done:'Passkey cadastrada. Use-a no próximo login.',
+ browser:'Atualize seu navegador para cadastrar uma passkey.',existing:'Esta passkey já foi cadastrada.',cancelled:'Cadastro da passkey cancelado.',
+ full:'Remova uma passkey antiga antes de adicionar outra.',failure:'Não foi possível atualizar suas passkeys. Recarregue a página e tente novamente.'},
+};
+function recent(session) {
+  const age = Date.now()/1000 - session?.authAt;
+  return !!session?.sid && age >= 0 && age < 900;
+}
+function keyPage(request, url, session) {
+  const lang=langOf(request), t=keyLabels[lang];
+  const fresh=recent(session);
+  const content=fresh ?
+    '<ul id="keys" hidden></ul><form id="register"><label for="name">'+t.label+'</label><input id="name" placeholder="'+t.defaultName+'" autocomplete="off" maxlength="64"><button id="add" type="submit">'+t.add+'</button></form>' :
+    '<a class="action" href="/.cloudfact/passkeys/confirm">'+t.verify+'</a>';
+  const data={lang,content,site:escapeHtml(siteOf(url)),back:t.back,description:fresh?t.description:t.stale,labels:JSON.stringify(t)};
+  return reply(200,management.replace(/\{\{(\w+)\}\}/g,(_,k)=>data[k]),LOGIN_HEADERS);
+}
+async function keyRoute(request,env,url){
+  if(!keyEnabled(env))return reply(404,null);
+  const action=url.pathname.slice(KEYS_API.length);
+  const login=action==='login'||action==='authenticate';
+  if(!['login','authenticate','list','register','save','remove'].includes(action))return reply(404,null);
+  if(request.method!=='POST')return reply(405,null,{allow:'POST'});
+  if(request.headers.get('origin')!==url.origin || request.headers.get('x-cloudfact-keys')!=='1' ||
+     (request.headers.get('content-type')||'').split(';')[0]!=='application/json')return reply(403,null);
+  const session=login?null:await readSession(request,env);
+  if(!login && !recent(session))return reply(401,null);
+  if(!env.CLOUDFACT_SESSION_SECRET)return reply(503,null);
+  if(await limited(env,request,'key-'+action))return reply(429,null);
+  if(Number(request.headers.get('content-length'))>32768)return reply(413,null);
+  try{
+    const raw=await request.text();
+    if(raw.length>32768)return reply(413,null);
+    const input=JSON.parse(raw);
+    const start=action==='login'||action==='register';
+    const ticket=start?crypto.randomUUID():cookieNamed(request,KEY_TICKET);
+    const body={origin:url.origin, action,ticket,owner:session?.e??null,session:session?.sid??null,
+      credential:input.credential,ref:input.ref,label:input.label};
+    const stub=env.CLOUDFACT_KEYS.get(env.CLOUDFACT_KEYS.idFromName('cloudfact'));
+    const res=await stub.fetch('https://keys/',{method:'POST',body:JSON.stringify(body)});
+    if(!res.ok)return reply(403,null);
+    const result=await res.json();
+    if(start && result.options)return jsonReply(200,{options:result.options},{
+      'set-cookie':KEY_TICKET+'='+ticket+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=120'
+    });
+    if(action==='authenticate'){
+      if(!allowedEmails(env).includes(result.email))return reply(403,null);
+      return jsonReply(200,{next:safeNext(input.next)},{'set-cookie':await sessionCookie(env,result.email,input.remember!==false)});
+    }
+    if(action==='list')return jsonReply(200,{keys:result.keys});
+    if(result.full)return jsonReply(200,{full:true});
+    if(result.ok)return jsonReply(200,{ok:true});
+    return reply(403,null);
+  }catch{return reply(400,null)}
+}
+`;
+
 // src/backends/workers/session-js.ts
 var PAGE_JS = String.raw`(() => {
   const PENDING = "cloudfact.loginRequest";
   const $ = (selector) => document.querySelector(selector);
   const box = $("#lock"), say = box.dataset;
-  const next = location.pathname + location.search;
+  const next = location.pathname === "/.cloudfact/passkeys/confirm" ? "/.cloudfact/passkeys" : location.pathname + location.search;
   const pending = {
     read() { try { const p = JSON.parse(localStorage.getItem(PENDING) || "null"); return p && p.request && p.until > Date.now() ? p : null; } catch { return null; } },
-    save(value) { try { localStorage.setItem(PENDING, JSON.stringify(Object.assign({}, value, { until: Date.now() + 3600000 }))); } catch {} },
+    save(value, ttl) { try { localStorage.setItem(PENDING, JSON.stringify(Object.assign({}, value, { until: Date.now() + ttl }))); } catch {} },
     clear() { try { localStorage.removeItem(PENDING); } catch {} },
   };
   async function post(route, payload) {
@@ -479,16 +676,7 @@ var PAGE_JS = String.raw`(() => {
   }
   let asked = pending.read();
   const passkey = $("#passkey");
-  if (passkey) {
-    const updateLink = () => {
-      const target = new URL(passkey.href);
-      target.searchParams.set("remember", $("#remember").checked ? "1" : "");
-      passkey.href = target.href;
-    };
-    $("#remember").addEventListener("change", updateLink);
-    passkey.addEventListener("click", updateLink);
-    window.addEventListener("pageshow", updateLink);
-  }
+  ${PASSKEY_LOGIN}
   function show(step, message) {
     const code = step === "code";
     $("#title").textContent = code ? say.check : say.site;
@@ -511,7 +699,7 @@ var PAGE_JS = String.raw`(() => {
     const email = $("#email").value.trim(), remember = $("#remember").checked;
     const data = await post("code", { email, remember, next });
     asked = { request: data.request, email, remember };
-    pending.save(asked);
+    pending.save(asked,data.ttl || 600000);
     $("#codeForm").reset();
     show("code", data.message);
   }));
@@ -529,11 +717,11 @@ var PAGE_JS = String.raw`(() => {
   });
   if (asked) { $("#email").value = asked.email; $("#remember").checked = asked.remember !== false; show("code"); } else show("email");
 })();`;
-var PASSKEY_HTML = `<a id="passkey" href="{{login}}" aria-describedby="passkeyHelp">
+var PASSKEY_HTML = `<div class="divider" id="keyDivider">{{or}}</div>
+<button type="button" id="passkey">
 <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="9" cy="7.4" r="3.5"/><path d="M2 20v-1.5C2 15.8 5 14 9 14q2 0 3.4.6"/><circle cx="18" cy="12.5" r="3.2"/><path d="M18 16v5m0-2h2"/></svg>
-{{passkey}}</a><p id="passkeyHelp">{{passkeyHelp}}</p>
-<div class="divider">{{or}}</div>`;
+{{passkey}}</button>`;
 var PAGE_HTML = `${PAGE_HEAD.replace('lang="en"', 'lang="{{lang}}"')}<style>
 #lock{width:17rem;max-width:calc(100vw - 4rem)}
 form{margin:1.2rem auto 0;text-align:left}
@@ -548,25 +736,22 @@ input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#f4f4f1}
 button{font:inherit;cursor:pointer;border:0;border-radius:10px}
 form button,#passkey{box-sizing:border-box;width:100%;padding:.75rem 1rem;background:#f4f4f1;color:#0d0d0d;font-weight:500}
 form button{margin-top:1rem}
-#passkey{display:flex;align-items:center;justify-content:center;gap:.55rem;border-radius:10px;text-decoration:none}
-#passkey:hover{background:#fff}#passkey:focus-visible{outline:2px solid #f4f4f1;outline-offset:3px}
-#passkeyHelp{font-size:13px;text-align:center;margin:.65rem auto 0;color:#b9b9b4;line-height:1.45}
+#passkey{display:flex;align-items:center;justify-content:center;gap:.55rem;margin:0;background:#1b1b19;color:#f4f4f1;border:1px solid #393936}
+#passkey:hover{background:#252523}
 .divider{display:flex;align-items:center;gap:.8rem;margin:1rem 0 .75rem;font-size:13px;color:#aaa9a4}
 .divider:before,.divider:after{content:"";flex:1;height:1px;background:#30302e}
-#passkey~button{background:#1b1b19;color:#f4f4f1;border:1px solid #393936}
-#passkey~button:hover{background:#252523}
 button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid #f4f4f1;outline-offset:3px}
 #hint{margin:.1rem 0 0;font-size:14.5px;color:#8e8e89;overflow-wrap:anywhere}
 #msg,#err{margin:.9rem 0 0;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}#msg{color:#b9b9b4}#err{color:#ff8a80}
 #msg:empty,#err:empty{display:none}
 .alt{display:block;margin:1rem auto 0;background:none;padding:.3rem;text-align:center;font-size:14px;color:#8e8e89}
 [hidden]{display:none!important}
-</style><body><div class="box" id="lock" data-site="{{site}}" data-check="{{check}}" data-offline="{{offline}}" data-failed="{{failed}}">
+</style><body><div class="box" id="lock" data-site="{{site}}" data-check="{{check}}" data-offline="{{offline}}" data-failed="{{failed}}" data-cancelled="{{cancelled}}" data-key-error="{{keyError}}">
 <img src="${MARK}" alt=""><h1 id="title">{{site}}</h1><p id="hint" hidden></p>
-<form id="emailForm" hidden>{{passkeySection}}<label class="field" for="email">{{yourEmail}}</label>
+<form id="emailForm" hidden><label class="field" for="email">{{yourEmail}}</label>
 <input id="email" type="email" autocomplete="email" required maxlength="254" spellcheck="false" autocapitalize="none" placeholder="{{placeholder}}">
 <label class="check"><input id="remember" type="checkbox" checked>{{remember}}</label>
-<button type="submit">{{getCode}}</button></form>
+<button type="submit">{{getCode}}</button>{{passkeySection}}</form>
 <form id="codeForm" hidden><label class="field" for="code">{{emailCode}}</label>
 <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required placeholder="000 000">
 <button type="submit">{{signin}}</button></form>
@@ -594,7 +779,7 @@ const PASSKEY_HTML = ${JSON.stringify(PASSKEY_HTML)};
 const MAIL_HTML = ${JSON.stringify(MAIL_HTML)};
 const TEXT = {
   en: { yourEmail: 'Your email', placeholder: 'you@example.com', remember: 'Remember me', getCode: 'Get a code', check: 'Check your email',
-    passkey: 'Sign in with a passkey', passkeyHelp: 'Use or create a passkey on the Cloudflare Access page.', or: 'or',
+    passkey: 'Log in with a passkey', cancelled: 'Login cancelled. You can still use an email code.', keyError: 'Could not verify this passkey. Use an email code instead.', or: 'or',
     emailCode: 'Code from the email', signin: 'Sign in', other: 'Use another email', official: 'Sign in through Cloudflare',
     noscript: 'This page needs JavaScript to sign you in.', offline: 'Could not connect. Check the connection and try again.',
     failed: 'Could not finish. Try again.', generic: 'If this email has access, the code arrives in a moment. Check the spam folder too.',
@@ -604,7 +789,7 @@ const TEXT = {
     accessDown: 'Could not ask Cloudflare for a code', notReady: 'Sign-in is not set up for this site yet.',
     subject: 'Your CloudFact code: ', intro: 'Your sign-in code for ', valid: 'Valid for 1 hour.' },
   pt: { yourEmail: 'Seu e-mail', placeholder: 'voce@exemplo.com', remember: 'Lembrar meu login', getCode: 'Receber um código', check: 'Confira seu e-mail',
-    passkey: 'Entrar com passkey', passkeyHelp: 'Use ou crie uma passkey na página do Cloudflare Access.', or: 'ou',
+    passkey: 'Entrar com passkey', cancelled: 'Login cancelado. Você pode usar o código por e-mail.', keyError: 'Não foi possível verificar a passkey. Use o código por e-mail.', or: 'ou',
     emailCode: 'Código do e-mail', signin: 'Entrar', other: 'Usar outro e-mail', official: 'Entrar pelo Cloudflare',
     noscript: 'Esta página precisa de JavaScript para entrar.', offline: 'Não foi possível conectar. Confira a conexão e tente de novo.',
     failed: 'Não foi possível concluir. Tente de novo.', generic: 'Se este e-mail tiver acesso, o código chega em instantes. Confira também o spam.',
@@ -639,9 +824,11 @@ async function sessionKey(secret) {
 function allowedEmails(env) {
   return (env.CLOUDFACT_ACCESS_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 }
-async function sessionCookie(env, email, remember) {
+async function sessionCookie(env, email, remember, previous) {
   const now = Math.floor(Date.now() / 1000);
   const claims = { e: email, a: env.CLOUDFACT_ACCESS_AUD, r: remember ? 1 : 0, iat: now, exp: now + (remember ? REMEMBER_FOR : SESSION_FOR) };
+  claims.authAt = previous ? previous.authAt || 0 : now;
+  claims.sid = previous ? previous.sid : crypto.randomUUID();
   const body = toB64url(enc.encode(JSON.stringify(claims)));
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await sessionKey(env.CLOUDFACT_SESSION_SECRET), enc.encode(body)));
   return SESSION_COOKIE + '=' + body + '.' + toB64url(sig) + '; Path=/; HttpOnly; Secure; SameSite=Lax' + (remember ? '; Max-Age=' + REMEMBER_FOR : '');
@@ -665,6 +852,7 @@ async function readSession(request, env) {
 }
 /** Where to go after signing in: a path on this site, never another host and never back into sign-in. */
 function safeNext(value) {
+  if (value === KEYS_PAGE) return value;
   if (typeof value !== 'string' || value.length > 2048 || value[0] !== '/' || value[1] === '/' || /[\\\u0000-\u001f]/.test(value) || value.startsWith('/.cloudfact/')) return '/';
   return value;
 }
@@ -677,18 +865,19 @@ const siteOf = (url) => url.host.split('.')[0];
 function officialUrl(next, remember) {
   return LOGIN_PATH + '?' + new URLSearchParams({ remember: remember ? '1' : '', next }).toString();
 }
+const LOGIN_HEADERS = {
+  'content-type': 'text/html; charset=utf-8',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; connect-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+};
+${PASSKEY_JS}
 function loginPage(request, url, env) {
   const lang = langOf(request);
-  const login = officialUrl(safeNext(url.pathname + url.search), true);
-  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url), login });
-  const page = PAGE_HTML.replace('{{passkeySection}}', env.CLOUDFACT_PASSKEYS === '1' ? PASSKEY_HTML : '');
+  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url) });
+  const page = PAGE_HTML.replace('{{passkeySection}}', keyEnabled(env) ? PASSKEY_HTML : '');
   const html = page.replace(/\{\{(\w+)\}\}/g, (_, k) => escapeHtml(slots[k] === undefined ? '' : slots[k]));
-  return reply(200, html, {
-    'content-type': 'text/html; charset=utf-8',
-    'content-security-policy': "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-    'referrer-policy': 'no-referrer',
-    'x-content-type-options': 'nosniff',
-  });
+  return reply(200, html, LOGIN_HEADERS);
 }
 const jsonReply = (status, body, headers) => reply(status, JSON.stringify(body), { 'content-type': 'application/json; charset=utf-8', ...headers });
 /** The address as the Stash takes it: trimmed, case-folded, and shaped like an address; otherwise null. */
@@ -790,7 +979,8 @@ async function askCode(request, env, ctx, url, t, lang, payload) {
       nonce = null;
     }
     if (!nonce) return jsonReply(502, { error: t.accessDown, official: officialUrl(next, remember) });
-    return jsonReply(200, { ok: true, request: nonce, message: t.generic });
+    const guidance = lang==='pt' ? 'Use o código mais recente nesta aba em até 10 minutos.' : 'Use the newest code in this tab within 10 minutes.';
+    return jsonReply(200, { ok: true, request: nonce, message: t.generic + ' ' + guidance });
   }
   const id = newRequest();
   const code = newCode();
@@ -805,7 +995,7 @@ async function askCode(request, env, ctx, url, t, lang, payload) {
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(sending);
     else await sending;
   }
-  return jsonReply(200, { ok: true, request: id, message: t.generic });
+  return jsonReply(200, { ok: true, request: id, message: t.generic, ttl: 3600000 });
 }
 /** POST /.cloudfact/enter {request, code, remember, next} → { ok, next } plus the session cookie. */
 async function enterCode(request, env, url, t, payload) {
@@ -855,6 +1045,7 @@ async function enterCode(request, env, url, t, payload) {
  * through, with a fresh cookie to send back (or null).
  */
 async function signIn(request, env, url, ctx) {
+  if(url.pathname.startsWith(KEYS_API))return {response:await keyRoute(request,env,url)};
   if (url.pathname === LOGIN_PATH) {
     // Cloudflare Access guards this one path: a request only gets here signed in, with its token
     let claims = false;
@@ -898,9 +1089,15 @@ async function signIn(request, env, url, ctx) {
     }
   }
   const session = await readSession(request, env);
+  if (url.pathname === KEYS_PAGE || url.pathname === KEYS_PAGE + '/confirm') {
+    if(!keyEnabled(env))return {response:reply(404,null)};
+    if(request.method!=='GET')return {response:reply(405,null,{allow:'GET'})};
+    if(!session||url.pathname!==KEYS_PAGE)return {response:loginPage(request,url,env)};
+    return {response:keyPage(request,url,session)};
+  }
   if (session) {
     const stale = session.r === 1 && Math.floor(Date.now() / 1000) - session.iat > RENEW_AFTER;
-    return { renew: stale ? await sessionCookie(env, session.e, true) : null };
+    return { renew: stale ? await sessionCookie(env, session.e, true, session) : null };
   }
   if (request.method === 'GET' && (request.headers.get('accept') || '').includes('text/html')) return { response: loginPage(request, url, env) };
   return { response: reply(401, 'cloudfact: not signed in. Open https://' + url.host + '/ to sign in.', { 'content-type': 'text/plain' }) };
@@ -1065,6 +1262,12 @@ export default {
       out.headers.set('cache-control', 'private, no-cache');
       out.headers.set('x-robots-tag', 'noindex, nofollow');
       if (gate.renew) out.headers.append('set-cookie', gate.renew);
+      if (keyEnabled(env) && env.CLOUDFACT_CONTROL === '1' && (url.pathname==='/' || url.pathname==='/index.html')
+          && out.headers.get('content-type')?.includes('text/html')) {
+        return new HTMLRewriter().on('header .tools', {element(element) {
+          element.append('<a href="/.cloudfact/passkeys" class="mini" style="text-decoration:none;white-space:nowrap">Passkeys</a>', {html:true});
+        }}).transform(out);
+      }
       return out;
     }
     const key = env.CLOUDFACT_KEY;
@@ -1149,6 +1352,8 @@ export default {
 `;
 
 // src/services/access.ts
+import fs5 from "fs";
+import path4 from "path";
 function accessVars(app) {
   return [
     "--var",
@@ -1166,12 +1371,12 @@ function accessVars(app) {
 // src/backends/workers/index.ts
 function refreshAccessProxyOrigin(name2, origin) {
   const dir2 = deployDir(name2);
-  const config = path4.join(dir2, "worker", "wrangler.jsonc");
+  const config = path5.join(dir2, "worker", "wrangler.jsonc");
   const s = readState(name2);
-  if (!fs5.existsSync(config) || !s?.access) return;
+  if (!fs6.existsSync(config) || !s?.access) return;
   const r = runWrangler(["deploy", "--config", config, ...accessVars(s.access), "--var", `CLOUDFACT_ORIGIN:${origin}`], {
-    cwd: path4.join(dir2, "worker"),
-    logFile: path4.join(dir2, "wrangler.log")
+    cwd: path5.join(dir2, "worker"),
+    logFile: path5.join(dir2, "wrangler.log")
   });
   if (r.status !== 0) throw new Error(`wrangler deploy failed:
 ${r.text.slice(-800)}`);
@@ -1296,8 +1501,8 @@ function createProxy(opts) {
 }
 
 // src/backends/tunnel/static-server.ts
-import fs6 from "fs";
-import path5 from "path";
+import fs7 from "fs";
+import path6 from "path";
 var MIME = {
   ".html": "text/html; charset=utf-8",
   ".htm": "text/html; charset=utf-8",
@@ -1344,7 +1549,7 @@ function send2(res, code, body, headers = {}) {
 }
 var escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function listing(urlPath, absDir) {
-  const entries = fs6.readdirSync(absDir, { withFileTypes: true }).filter((e) => !e.name.startsWith(".")).sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
+  const entries = fs7.readdirSync(absDir, { withFileTypes: true }).filter((e) => !e.name.startsWith(".")).sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
   const rows = entries.map((e) => {
     const suffix = e.isDirectory() ? "/" : "";
     return `<li><a href="${escapeHtml(encodeURIComponent(e.name))}${suffix}">${escapeHtml(e.name + suffix)}</a></li>`;
@@ -1364,13 +1569,13 @@ function safeResolve(root, urlPath) {
   if (decoded.includes("\0")) return null;
   const parts = decoded.split("/").filter(Boolean);
   if (parts.some((p) => p === ".." || p.startsWith("."))) return null;
-  const abs = path5.resolve(root, ...parts);
-  if (abs !== root && !abs.startsWith(root + path5.sep)) return null;
+  const abs = path6.resolve(root, ...parts);
+  if (abs !== root && !abs.startsWith(root + path6.sep)) return null;
   return abs;
 }
 function createStaticHandler(opts) {
-  const root = opts.root ? path5.resolve(opts.root) : null;
-  const file = opts.file ? path5.resolve(opts.file) : null;
+  const root = opts.root ? path6.resolve(opts.root) : null;
+  const file = opts.file ? path6.resolve(opts.file) : null;
   const gate2 = opts.gate ?? staticGate(opts.key, opts.cookieName);
   return (req, res) => {
     const method = req.method ?? "GET";
@@ -1379,7 +1584,7 @@ function createStaticHandler(opts) {
     if (method !== "GET" && method !== "HEAD") return send2(res, 405, "method not allowed");
     let abs;
     if (opts.mode === "file") {
-      const allowed = /* @__PURE__ */ new Set(["/", "/index.html", `/${path5.basename(file ?? "")}`]);
+      const allowed = /* @__PURE__ */ new Set(["/", "/index.html", `/${path6.basename(file ?? "")}`]);
       if (!allowed.has(url.pathname)) return send2(res, 404, "not found");
       abs = file;
     } else {
@@ -1388,16 +1593,16 @@ function createStaticHandler(opts) {
     if (!abs) return send2(res, 404, "not found");
     let stat;
     try {
-      stat = fs6.statSync(abs);
+      stat = fs7.statSync(abs);
     } catch {
       return send2(res, 404, "not found");
     }
     if (stat.isDirectory()) {
       if (!url.pathname.endsWith("/")) return send2(res, 301, "", { Location: `${url.pathname}/${url.search}` });
-      const index = path5.join(abs, "index.html");
-      if (fs6.existsSync(index)) {
+      const index = path6.join(abs, "index.html");
+      if (fs7.existsSync(index)) {
         abs = index;
-        stat = fs6.statSync(index);
+        stat = fs7.statSync(index);
       } else {
         return send2(res, 200, listing(url.pathname, abs), { "Content-Type": "text/html; charset=utf-8" });
       }
@@ -1409,13 +1614,13 @@ function createStaticHandler(opts) {
     }
     res.writeHead(200, {
       ...BASE_HEADERS,
-      "Content-Type": MIME[path5.extname(abs).toLowerCase()] ?? "application/octet-stream",
+      "Content-Type": MIME[path6.extname(abs).toLowerCase()] ?? "application/octet-stream",
       "Content-Length": stat.size,
       ETag: etag,
       "Last-Modified": stat.mtime.toUTCString()
     });
     if (method === "HEAD") return res.end();
-    fs6.createReadStream(abs).on("error", () => res.destroy()).pipe(res);
+    fs7.createReadStream(abs).on("error", () => res.destroy()).pipe(res);
   };
 }
 
@@ -1532,9 +1737,9 @@ function startSshForward(localPort) {
   if (port) args.push("-p", String(port));
   if (identity) args.push("-i", identity);
   args.push(destination);
-  const logFd = fs7.openSync(path6.join(dir, "ssh.log"), "a");
+  const logFd = fs8.openSync(path7.join(dir, "ssh.log"), "a");
   ssh = spawn("ssh", args, { stdio: ["ignore", logFd, logFd], windowsHide: true });
-  fs7.closeSync(logFd);
+  fs8.closeSync(logFd);
   patchState(name, { sshPid: ssh.pid ?? null });
   log.ts(`ssh forward 127.0.0.1:${localPort} \u2192 ${destination}:${initial.targetPort}`);
   ssh.on("exit", (code, signal) => {
@@ -1554,7 +1759,7 @@ function startTunnel(port) {
     patchState(name, { status: "error", error: "cloudflared not found" });
     return;
   }
-  const logFd = fs7.openSync(path6.join(dir, "tunnel.log"), "a");
+  const logFd = fs8.openSync(path7.join(dir, "tunnel.log"), "a");
   tunnel = spawn(bin, ["tunnel", "--url", `http://127.0.0.1:${port}`, "--no-autoupdate", "--protocol", "http2"], {
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true
@@ -1567,7 +1772,7 @@ function startTunnel(port) {
   });
   let found = false;
   const scan = (chunk) => {
-    fs7.writeSync(logFd, chunk);
+    fs8.writeSync(logFd, chunk);
     if (found) return;
     const match = chunk.toString().match(TUNNEL_URL);
     if (!match) return;
@@ -1597,7 +1802,7 @@ function startTunnel(port) {
   tunnel.stdout?.on("data", scan);
   tunnel.stderr?.on("data", scan);
   tunnel.on("exit", (code, signal) => {
-    fs7.closeSync(logFd);
+    fs8.closeSync(logFd);
     tunnel = null;
     if (stopping) return;
     restarts += 1;

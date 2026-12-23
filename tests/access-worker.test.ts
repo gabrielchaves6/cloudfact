@@ -72,21 +72,71 @@ describe('gate worker in Access mode: its own sign-in pages and "Remember me" co
     expect(assetFetches).toBe(0);
   });
 
-  it('uses the guarded sign-in path for passkeys and leaves the email option available', async () => {
+  it('offers login only to signed-out visitors and reserves registration for recent sessions', async () => {
     assetFetches = 0;
-    const enabled = { ...env, CLOUDFACT_PASSKEYS: '1' };
+    const enabled = { ...env, CLOUDFACT_PASSKEYS: '1', CLOUDFACT_KEYS: {} };
     const res = await page({}, enabled, '/painel?a=1&b=2');
     const html = await res.text();
-    expect(html).toContain('id="passkey" href="/.cloudfact/login?remember=1&amp;next=%2Fpainel%3Fa%3D1%26b%3D2"');
-    expect(html).toContain('Sign in with a passkey');
+    expect(html).toContain('id="passkey"');
+    expect(html).toContain('Log in with a passkey');
+    expect(html).not.toContain('navigator.credentials.create');
+    expect(html).not.toContain('Register passkey');
     expect(html).toContain('Get a code');
     expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
     expect(res.headers.get('referrer-policy')).toBe('no-referrer');
     expect(res.headers.get('set-cookie')).toBeNull();
     const pt = await (await page({ 'accept-language': 'pt-BR' }, enabled, '//other.example')).text();
     expect(pt).toContain('Entrar com passkey');
-    expect(pt).toContain('id="passkey" href="/.cloudfact/login?remember=1&amp;next=%2F"');
+    expect(pt).not.toContain('Cadastrar passkey');
+    const path = '/.cloudfact/passkeys';
+    expect(await (await page({}, enabled, path)).text()).not.toContain('Register passkey');
+    const cookie = cookieOf(await login(worker, enabled, await token()));
+    expect(await (await page({ cookie }, enabled, path)).text()).toContain('Register passkey');
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 16 * 60 * 1000);
+    const old = await (await page({ cookie }, enabled, path)).text();
+    expect(old).not.toContain('id="register"');
+    expect(old).toContain('Verify your identity');
     expect(assetFetches).toBe(0);
+  });
+
+  it('requires an authenticated same-origin request and never trusts a submitted email', async () => {
+    const records: Record<string, unknown>[] = [];
+    const store = {
+      idFromName: () => '',
+      get: () => ({
+        fetch: async (_: string, init: { body: string }) => {
+          records.push(JSON.parse(init.body));
+          return Response.json({ keys: [] });
+        },
+      }),
+    };
+    const enabled = { ...env, CLOUDFACT_PASSKEYS: '1', CLOUDFACT_KEYS: store };
+    const origin = 'https://site.example.workers.dev';
+    const call = (action: string, cookie = '', source = origin) =>
+      worker.fetch(
+        new Request(origin + '/.cloudfact/keys/' + action, {
+          method: 'POST',
+          headers: { origin: source, cookie, 'content-type': 'application/json', 'x-cloudfact-keys': '1' },
+          body: JSON.stringify({ owner: 'other@example.com', email: 'other@example.com', action: 'login' }),
+        }),
+        enabled,
+        {},
+      );
+    const cookie = cookieOf(await login(worker, enabled, await token()));
+    for (const action of ['register', 'save', 'list', 'remove']) {
+      expect((await call(action)).status).toBe(401);
+      expect((await call(action, cookie, 'https://other.example.workers.dev')).status).toBe(403);
+    }
+    expect(records).toHaveLength(0);
+    expect((await call('list', cookie)).status).toBe(200);
+    expect(records[0]).toMatchObject({ owner: 'ana@example.com', action: 'list', origin });
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 2 * 86400000);
+    const renewed = cookieOf(await page({ cookie }, enabled));
+    expect(renewed).toBeTruthy();
+    expect((await call('register', renewed)).status).toBe(401);
+    expect(records).toHaveLength(1);
   });
 
   it('speaks Portuguese to a Portuguese browser', async () => {

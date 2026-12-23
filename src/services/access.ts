@@ -3,7 +3,9 @@
  * code by default) without owning a domain. Talks to the Cloudflare API with an API token; the wrangler
  * OAuth login has no Access scopes, so `cloudfact login --token` is required for this feature.
  */
-import { readConfig, writeConfig, type Config } from '../config.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { HOME, readConfig, writeConfig, type Config } from '../config.js';
 import { credentials } from './wrangler.js';
 
 const API = 'https://api.cloudflare.com/client/v4';
@@ -19,7 +21,7 @@ export interface AccessApp {
   domain: string;
   emails: string[];
   teamDomain: string;
-  /** The official Access login page offers passkeys for this application. */
+  /** This origin uses the private Cloudfact credential registry. */
   passkeys?: boolean;
 }
 
@@ -99,7 +101,15 @@ export async function ensureOrganization(ctx: AccessContext, teamName?: string):
   return authDomain;
 }
 
-/** Keep email sign-in available. Only an account administrator opts the team into passkeys. */
+/** Only bind sites explicitly listed by the operator of the private registry. */
+function hasRegistry(domain: string) {
+  const file = path.join(HOME, 'passkeys.json');
+  if (!fs.existsSync(file)) return false;
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return Array.isArray(config.origins) && config.origins.includes('https://' + domain);
+}
+
+/** Keep email sign-in available. */
 async function loginProviders(ctx: AccessContext) {
   const base = `/accounts/${ctx.accountId}/access/identity_providers`;
   const list = await ctx.client.request<{ id: string; type: string }[]>('GET', base);
@@ -137,14 +147,14 @@ export async function upsertAccessApp(ctx: AccessContext, opts: UpsertAppOptions
   const existing = apps.find((a) => a.domain === domain) ?? apps.find((a) => a.domain === opts.domain);
   const allowed = existing?.allowed_idps;
   const methods = allowed?.length ? providers.filter((p) => allowed.includes(p.id)) : providers;
-  const passkeys = methods.some((p) => p.type === 'passkeys');
+  const passkeys = hasRegistry(opts.domain);
   const body = {
     name: `cloudfact: ${opts.name}`,
     domain,
     type: 'self_hosted',
     session_duration: opts.sessionDuration ?? '24h',
     ...(allowed?.length ? { allowed_idps: allowed } : {}),
-    auto_redirect_to_identity: !passkeys && methods.length === 1,
+    auto_redirect_to_identity: !passkeys && methods.length === 1 && methods[0].type !== 'passkeys',
     app_launcher_visible: false,
     policies: [{ name: 'cloudfact allow list', decision: 'allow', include: emails.map((email) => ({ email: { email } })) }],
   };

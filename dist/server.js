@@ -3258,8 +3258,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path10) {
-      let input = path10;
+    function removeDotSegments(path11) {
+      let input = path11;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -3668,8 +3668,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path10 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path10 && path10 !== "/" ? path10 : void 0;
+        const path11 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path11 && path11 !== "/" ? path11 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -7181,12 +7181,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats(ajv, list, fs10, exportName) {
+    function addFormats(ajv, list, fs11, exportName) {
       var _a;
       var _b;
       (_a = (_b = ajv.opts.code).formats) !== null && _a !== void 0 ? _a : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list)
-        ajv.addFormat(f, fs10[f]);
+        ajv.addFormat(f, fs11[f]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -7392,10 +7392,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path10) {
-  if (!path10)
+function getElementAtPath(obj, path11) {
+  if (!path11)
     return obj;
-  return path10.reduce((acc, key) => acc?.[key], obj);
+  return path11.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -7715,11 +7715,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path10, issues) {
+function prefixIssues(path11, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path10);
+    iss.path.unshift(path11);
     return iss;
   });
 }
@@ -13808,8 +13808,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path10, errorMaps, issueData } = params;
-  const fullPath = [...path10, ...issueData.path || []];
+  const { data, path: path11, errorMaps, issueData } = params;
+  const fullPath = [...path11, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -13925,11 +13925,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path10, key) {
+  constructor(parent, value, path11, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path10;
+    this._path = path11;
     this._key = key;
   }
   get path() {
@@ -17501,11 +17501,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path10) {
-  if (path10.length === 0) {
+function getDotPath(path11) {
+  if (path11.length === 0) {
     return "object root";
   }
-  return path10.reduce((acc, seg, index) => {
+  return path11.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -21483,8 +21483,8 @@ function errorResult(err) {
 }
 
 // src/cloudfact.ts
-import fs9 from "fs";
-import path9 from "path";
+import fs10 from "fs";
+import path10 from "path";
 
 // src/backends/tunnel/index.ts
 import crypto from "crypto";
@@ -21774,8 +21774,8 @@ var POWER_PATH = "/.cloudfact/power";
 
 // src/backends/workers/index.ts
 import crypto3 from "crypto";
-import fs6 from "fs";
-import path5 from "path";
+import fs7 from "fs";
+import path6 from "path";
 
 // src/services/wrangler.ts
 import fs5 from "fs";
@@ -21989,15 +21989,212 @@ async function verifyToken(token, team, aud) {
 }
 `;
 
+// src/backends/workers/passkey-js.ts
+var browser = String.raw`
+async function keyAction(action, body = {}) {
+  const res = await fetch('/.cloudfact/keys/' + action, {
+    method:'POST', credentials:'same-origin', cache:'no-store',
+    headers:{'content-type':'application/json','x-cloudfact-keys':'1'}, body:JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(res.status === 401 ? 'session' : 'failed');
+  return res.json();
+}
+function canUseKeys() {
+  return !!window.PublicKeyCredential?.parseCreationOptionsFromJSON && !!window.PublicKeyCredential?.parseRequestOptionsFromJSON;
+}
+`;
+var PASSKEY_LOGIN = browser + String.raw`
+if (passkey) {
+  if (!canUseKeys()) { passkey.hidden = true; $("#keyDivider").hidden = true; }
+  passkey.addEventListener("click", async () => {
+    if (passkey.disabled) return;
+    passkey.disabled = true;
+    $("#msg").textContent = ""; $("#err").textContent = "";
+    try {
+      const {options} = await keyAction('login');
+      const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options);
+      const credential = await navigator.credentials.get({publicKey});
+      const data = await keyAction('authenticate', { credential:credential.toJSON(), next, remember:$("#remember").checked });
+      pending.clear();
+      location.replace(data.next);
+    } catch (error) {
+      $("#err").textContent = error.name === 'NotAllowedError' ? say.cancelled : say.keyError;
+    } finally { passkey.disabled = false; }
+  });
+}
+`;
+var manage = browser + String.raw`
+const $ = (s) => document.querySelector(s);
+const t = JSON.parse($("#labels").textContent);
+function notify(message, failure=false) {
+  $("#status").textContent=message;
+  $("#status").classList.toggle("error",failure);
+}
+function failed(error){
+  if(error.message === 'session'){ location.reload(); return; }
+  notify(error.name==='NotAllowedError'?t.cancelled:error.name==='InvalidStateError'?t.existing:t.failure,true);
+}
+async function showKeys(){
+  const {keys}=await keyAction("list");
+  const list=$("#keys");
+  list.replaceChildren();
+  for(const key of keys){
+    const row=document.createElement('li');
+    const name=document.createElement('strong');
+    name.textContent=key.label;
+    const time=document.createElement('small');
+    time.textContent=(key.used ? t.last : t.created) + ' ' + new Date(key.used || key.created).toLocaleDateString(document.documentElement.lang);
+    const action=document.createElement('button');
+    action.className="remove";
+    action.type="button";
+    action.textContent=t.remove;
+    action.setAttribute('aria-label',t.remove+' '+key.label);
+    action.addEventListener('click', async () => {
+      if(!confirm(t.confirm+' '+key.label+'?'))return;
+      action.disabled=true;
+      try {
+        await keyAction('remove',{ref:key.ref});
+        notify(t.removed);
+        await showKeys();
+      }catch(error){failed(error);action.disabled=false}
+    });
+    row.append(name,time,action);
+    list.append(row);
+  }
+  list.hidden=!keys.length;
+}
+const form=$("#register");
+if(form){
+  const add=$("#add");
+  if(!canUseKeys()){add.disabled=true;notify(t.browser,true)}
+  form.addEventListener("submit",async (event)=>{
+    event.preventDefault();
+    const label=$("#name").value.trim() || t.defaultName;
+    add.disabled=true;
+    notify(t.wait);
+    try{
+      const data=await keyAction('register');
+      if(data.full){notify(t.full,true);return}
+      const publicKey=PublicKeyCredential.parseCreationOptionsFromJSON(data.options);
+      const credential=await navigator.credentials.create({publicKey});
+      await keyAction('save',{credential:credential.toJSON(),label});
+      form.reset();
+      notify(t.done);
+      await showKeys();
+    }catch(error){failed(error)}
+    finally{add.disabled=false}
+  });
+  showKeys().catch(failed);
+}
+`;
+var markup = `${PAGE_HEAD.replace('lang="en"', 'lang="{{lang}}"')}<style>
+*{box-sizing:border-box}
+.box{width:min(100%,26rem);min-width:0;padding:2rem 1.5rem}
+h1{font-size:24px;margin:.65rem 0 .25rem}
+p{font-size:14px;line-height:1.55;color:#aaa9a4}
+label{display:block;text-align:left;font-size:14px;color:#ccc;margin:1.45rem 0 .4rem}
+input,button,.action{display:block;width:100%;font:inherit;border-radius:10px;padding:.7rem .85rem;border:0}
+button,.action{cursor:pointer;color:#141413;background:#f4f4f1;font-weight:500;margin-top:.75rem;text-decoration:none}
+button:disabled{opacity:.6;cursor:default}
+input{background:#161615;border:1px solid #383837;color:inherit}
+#keys{padding:0;margin:1.4rem 0 1rem}
+li{display:grid;text-align:left;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:.15rem 1rem;border-bottom:1px solid #2c2c2a;padding:.9rem 0}
+strong{overflow-wrap:anywhere;font-size:15px;font-weight:500}
+small{font-size:13px;color:#aaa9a4}
+.remove{background:transparent;color:#ff998e;border:1px solid #54342f;padding:.4rem .65rem;grid-area:1/2/3;font-size:13px;margin:0}
+#status:not(:empty){margin-top:.85rem;color:#81d9ad}
+#status.error:not(:empty){color:#ff998e}
+.back{display:inline-block;padding:.45rem;color:#d6d6d1;font-size:14px;margin-top:1.05rem;text-decoration:none}
+a:hover{text-decoration:underline} [hidden]{display:none!important}
+</style><body><main class="box">
+<img src="${MARK}" alt="Cloudfact"><h1>Passkeys</h1>
+<p>{{description}}</p>
+{{content}}
+<p id="status" role="status" aria-live="polite"></p>
+<a class="back" href="/">\u2190 {{back}} {{site}}</a>
+</main><script type="application/json" id="labels">{{labels}}</script><script>${manage}</script></body></html>`;
+var PASSKEY_JS = String.raw`
+const KEYS_PAGE='/.cloudfact/passkeys';
+const KEYS_API='/.cloudfact/keys/';
+const KEY_TICKET='__Host-cloudfact_challenge';
+const keyEnabled=env=>env.CLOUDFACT_PASSKEYS==='1' && !!env.CLOUDFACT_KEYS;
+const management=${JSON.stringify(markup)};
+const keyLabels={
+ en:{description:'Use a fingerprint, face scan or device PIN to log in to Cloudfact apps. Email codes stay available.',
+ stale:'Please verify your identity again before changing your passkeys.', verify:'Verify your identity',back:'Back to',
+ label:'Passkey name (optional)',defaultName:'My passkey',add:'Register passkey',remove:'Remove',confirm:'Remove this passkey from Cloudfact',removed:'Passkey removed.',
+ last:'Last used',created:'Added',wait:'Follow the instructions on your device.',done:'Passkey registered. You can use it next time you log in.',
+ browser:'Update your browser to register a passkey.',existing:'This passkey is already registered.',cancelled:'Passkey registration cancelled.',
+ full:'Remove an old passkey before adding another.',failure:'Could not update your passkeys. Reload this page and try again.'},
+ pt:{description:'Use a digital, o rosto ou o PIN do dispositivo para entrar nos apps do Cloudfact. Você ainda pode usar o código por e-mail.',
+ stale:'Confirme sua identidade novamente antes de alterar suas passkeys.',verify:'Confirmar identidade',back:'Voltar para',
+ label:'Nome da passkey (opcional)',defaultName:'Minha passkey',add:'Cadastrar passkey',remove:'Remover',confirm:'Remover esta passkey do Cloudfact',removed:'Passkey removida.',
+ last:'Último uso',created:'Criada em',wait:'Siga as instruções do seu dispositivo.',done:'Passkey cadastrada. Use-a no próximo login.',
+ browser:'Atualize seu navegador para cadastrar uma passkey.',existing:'Esta passkey já foi cadastrada.',cancelled:'Cadastro da passkey cancelado.',
+ full:'Remova uma passkey antiga antes de adicionar outra.',failure:'Não foi possível atualizar suas passkeys. Recarregue a página e tente novamente.'},
+};
+function recent(session) {
+  const age = Date.now()/1000 - session?.authAt;
+  return !!session?.sid && age >= 0 && age < 900;
+}
+function keyPage(request, url, session) {
+  const lang=langOf(request), t=keyLabels[lang];
+  const fresh=recent(session);
+  const content=fresh ?
+    '<ul id="keys" hidden></ul><form id="register"><label for="name">'+t.label+'</label><input id="name" placeholder="'+t.defaultName+'" autocomplete="off" maxlength="64"><button id="add" type="submit">'+t.add+'</button></form>' :
+    '<a class="action" href="/.cloudfact/passkeys/confirm">'+t.verify+'</a>';
+  const data={lang,content,site:escapeHtml(siteOf(url)),back:t.back,description:fresh?t.description:t.stale,labels:JSON.stringify(t)};
+  return reply(200,management.replace(/\{\{(\w+)\}\}/g,(_,k)=>data[k]),LOGIN_HEADERS);
+}
+async function keyRoute(request,env,url){
+  if(!keyEnabled(env))return reply(404,null);
+  const action=url.pathname.slice(KEYS_API.length);
+  const login=action==='login'||action==='authenticate';
+  if(!['login','authenticate','list','register','save','remove'].includes(action))return reply(404,null);
+  if(request.method!=='POST')return reply(405,null,{allow:'POST'});
+  if(request.headers.get('origin')!==url.origin || request.headers.get('x-cloudfact-keys')!=='1' ||
+     (request.headers.get('content-type')||'').split(';')[0]!=='application/json')return reply(403,null);
+  const session=login?null:await readSession(request,env);
+  if(!login && !recent(session))return reply(401,null);
+  if(!env.CLOUDFACT_SESSION_SECRET)return reply(503,null);
+  if(await limited(env,request,'key-'+action))return reply(429,null);
+  if(Number(request.headers.get('content-length'))>32768)return reply(413,null);
+  try{
+    const raw=await request.text();
+    if(raw.length>32768)return reply(413,null);
+    const input=JSON.parse(raw);
+    const start=action==='login'||action==='register';
+    const ticket=start?crypto.randomUUID():cookieNamed(request,KEY_TICKET);
+    const body={origin:url.origin, action,ticket,owner:session?.e??null,session:session?.sid??null,
+      credential:input.credential,ref:input.ref,label:input.label};
+    const stub=env.CLOUDFACT_KEYS.get(env.CLOUDFACT_KEYS.idFromName('cloudfact'));
+    const res=await stub.fetch('https://keys/',{method:'POST',body:JSON.stringify(body)});
+    if(!res.ok)return reply(403,null);
+    const result=await res.json();
+    if(start && result.options)return jsonReply(200,{options:result.options},{
+      'set-cookie':KEY_TICKET+'='+ticket+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=120'
+    });
+    if(action==='authenticate'){
+      if(!allowedEmails(env).includes(result.email))return reply(403,null);
+      return jsonReply(200,{next:safeNext(input.next)},{'set-cookie':await sessionCookie(env,result.email,input.remember!==false)});
+    }
+    if(action==='list')return jsonReply(200,{keys:result.keys});
+    if(result.full)return jsonReply(200,{full:true});
+    if(result.ok)return jsonReply(200,{ok:true});
+    return reply(403,null);
+  }catch{return reply(400,null)}
+}
+`;
+
 // src/backends/workers/session-js.ts
 var PAGE_JS = String.raw`(() => {
   const PENDING = "cloudfact.loginRequest";
   const $ = (selector) => document.querySelector(selector);
   const box = $("#lock"), say = box.dataset;
-  const next = location.pathname + location.search;
+  const next = location.pathname === "/.cloudfact/passkeys/confirm" ? "/.cloudfact/passkeys" : location.pathname + location.search;
   const pending = {
     read() { try { const p = JSON.parse(localStorage.getItem(PENDING) || "null"); return p && p.request && p.until > Date.now() ? p : null; } catch { return null; } },
-    save(value) { try { localStorage.setItem(PENDING, JSON.stringify(Object.assign({}, value, { until: Date.now() + 3600000 }))); } catch {} },
+    save(value, ttl) { try { localStorage.setItem(PENDING, JSON.stringify(Object.assign({}, value, { until: Date.now() + ttl }))); } catch {} },
     clear() { try { localStorage.removeItem(PENDING); } catch {} },
   };
   async function post(route, payload) {
@@ -22012,16 +22209,7 @@ var PAGE_JS = String.raw`(() => {
   }
   let asked = pending.read();
   const passkey = $("#passkey");
-  if (passkey) {
-    const updateLink = () => {
-      const target = new URL(passkey.href);
-      target.searchParams.set("remember", $("#remember").checked ? "1" : "");
-      passkey.href = target.href;
-    };
-    $("#remember").addEventListener("change", updateLink);
-    passkey.addEventListener("click", updateLink);
-    window.addEventListener("pageshow", updateLink);
-  }
+  ${PASSKEY_LOGIN}
   function show(step, message) {
     const code = step === "code";
     $("#title").textContent = code ? say.check : say.site;
@@ -22044,7 +22232,7 @@ var PAGE_JS = String.raw`(() => {
     const email = $("#email").value.trim(), remember = $("#remember").checked;
     const data = await post("code", { email, remember, next });
     asked = { request: data.request, email, remember };
-    pending.save(asked);
+    pending.save(asked,data.ttl || 600000);
     $("#codeForm").reset();
     show("code", data.message);
   }));
@@ -22062,11 +22250,11 @@ var PAGE_JS = String.raw`(() => {
   });
   if (asked) { $("#email").value = asked.email; $("#remember").checked = asked.remember !== false; show("code"); } else show("email");
 })();`;
-var PASSKEY_HTML = `<a id="passkey" href="{{login}}" aria-describedby="passkeyHelp">
+var PASSKEY_HTML = `<div class="divider" id="keyDivider">{{or}}</div>
+<button type="button" id="passkey">
 <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="9" cy="7.4" r="3.5"/><path d="M2 20v-1.5C2 15.8 5 14 9 14q2 0 3.4.6"/><circle cx="18" cy="12.5" r="3.2"/><path d="M18 16v5m0-2h2"/></svg>
-{{passkey}}</a><p id="passkeyHelp">{{passkeyHelp}}</p>
-<div class="divider">{{or}}</div>`;
+{{passkey}}</button>`;
 var PAGE_HTML = `${PAGE_HEAD.replace('lang="en"', 'lang="{{lang}}"')}<style>
 #lock{width:17rem;max-width:calc(100vw - 4rem)}
 form{margin:1.2rem auto 0;text-align:left}
@@ -22081,25 +22269,22 @@ input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#f4f4f1}
 button{font:inherit;cursor:pointer;border:0;border-radius:10px}
 form button,#passkey{box-sizing:border-box;width:100%;padding:.75rem 1rem;background:#f4f4f1;color:#0d0d0d;font-weight:500}
 form button{margin-top:1rem}
-#passkey{display:flex;align-items:center;justify-content:center;gap:.55rem;border-radius:10px;text-decoration:none}
-#passkey:hover{background:#fff}#passkey:focus-visible{outline:2px solid #f4f4f1;outline-offset:3px}
-#passkeyHelp{font-size:13px;text-align:center;margin:.65rem auto 0;color:#b9b9b4;line-height:1.45}
+#passkey{display:flex;align-items:center;justify-content:center;gap:.55rem;margin:0;background:#1b1b19;color:#f4f4f1;border:1px solid #393936}
+#passkey:hover{background:#252523}
 .divider{display:flex;align-items:center;gap:.8rem;margin:1rem 0 .75rem;font-size:13px;color:#aaa9a4}
 .divider:before,.divider:after{content:"";flex:1;height:1px;background:#30302e}
-#passkey~button{background:#1b1b19;color:#f4f4f1;border:1px solid #393936}
-#passkey~button:hover{background:#252523}
 button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid #f4f4f1;outline-offset:3px}
 #hint{margin:.1rem 0 0;font-size:14.5px;color:#8e8e89;overflow-wrap:anywhere}
 #msg,#err{margin:.9rem 0 0;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}#msg{color:#b9b9b4}#err{color:#ff8a80}
 #msg:empty,#err:empty{display:none}
 .alt{display:block;margin:1rem auto 0;background:none;padding:.3rem;text-align:center;font-size:14px;color:#8e8e89}
 [hidden]{display:none!important}
-</style><body><div class="box" id="lock" data-site="{{site}}" data-check="{{check}}" data-offline="{{offline}}" data-failed="{{failed}}">
+</style><body><div class="box" id="lock" data-site="{{site}}" data-check="{{check}}" data-offline="{{offline}}" data-failed="{{failed}}" data-cancelled="{{cancelled}}" data-key-error="{{keyError}}">
 <img src="${MARK}" alt=""><h1 id="title">{{site}}</h1><p id="hint" hidden></p>
-<form id="emailForm" hidden>{{passkeySection}}<label class="field" for="email">{{yourEmail}}</label>
+<form id="emailForm" hidden><label class="field" for="email">{{yourEmail}}</label>
 <input id="email" type="email" autocomplete="email" required maxlength="254" spellcheck="false" autocapitalize="none" placeholder="{{placeholder}}">
 <label class="check"><input id="remember" type="checkbox" checked>{{remember}}</label>
-<button type="submit">{{getCode}}</button></form>
+<button type="submit">{{getCode}}</button>{{passkeySection}}</form>
 <form id="codeForm" hidden><label class="field" for="code">{{emailCode}}</label>
 <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required placeholder="000 000">
 <button type="submit">{{signin}}</button></form>
@@ -22127,7 +22312,7 @@ const PASSKEY_HTML = ${JSON.stringify(PASSKEY_HTML)};
 const MAIL_HTML = ${JSON.stringify(MAIL_HTML)};
 const TEXT = {
   en: { yourEmail: 'Your email', placeholder: 'you@example.com', remember: 'Remember me', getCode: 'Get a code', check: 'Check your email',
-    passkey: 'Sign in with a passkey', passkeyHelp: 'Use or create a passkey on the Cloudflare Access page.', or: 'or',
+    passkey: 'Log in with a passkey', cancelled: 'Login cancelled. You can still use an email code.', keyError: 'Could not verify this passkey. Use an email code instead.', or: 'or',
     emailCode: 'Code from the email', signin: 'Sign in', other: 'Use another email', official: 'Sign in through Cloudflare',
     noscript: 'This page needs JavaScript to sign you in.', offline: 'Could not connect. Check the connection and try again.',
     failed: 'Could not finish. Try again.', generic: 'If this email has access, the code arrives in a moment. Check the spam folder too.',
@@ -22137,7 +22322,7 @@ const TEXT = {
     accessDown: 'Could not ask Cloudflare for a code', notReady: 'Sign-in is not set up for this site yet.',
     subject: 'Your CloudFact code: ', intro: 'Your sign-in code for ', valid: 'Valid for 1 hour.' },
   pt: { yourEmail: 'Seu e-mail', placeholder: 'voce@exemplo.com', remember: 'Lembrar meu login', getCode: 'Receber um código', check: 'Confira seu e-mail',
-    passkey: 'Entrar com passkey', passkeyHelp: 'Use ou crie uma passkey na página do Cloudflare Access.', or: 'ou',
+    passkey: 'Entrar com passkey', cancelled: 'Login cancelado. Você pode usar o código por e-mail.', keyError: 'Não foi possível verificar a passkey. Use o código por e-mail.', or: 'ou',
     emailCode: 'Código do e-mail', signin: 'Entrar', other: 'Usar outro e-mail', official: 'Entrar pelo Cloudflare',
     noscript: 'Esta página precisa de JavaScript para entrar.', offline: 'Não foi possível conectar. Confira a conexão e tente de novo.',
     failed: 'Não foi possível concluir. Tente de novo.', generic: 'Se este e-mail tiver acesso, o código chega em instantes. Confira também o spam.',
@@ -22172,9 +22357,11 @@ async function sessionKey(secret) {
 function allowedEmails(env) {
   return (env.CLOUDFACT_ACCESS_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 }
-async function sessionCookie(env, email, remember) {
+async function sessionCookie(env, email, remember, previous) {
   const now = Math.floor(Date.now() / 1000);
   const claims = { e: email, a: env.CLOUDFACT_ACCESS_AUD, r: remember ? 1 : 0, iat: now, exp: now + (remember ? REMEMBER_FOR : SESSION_FOR) };
+  claims.authAt = previous ? previous.authAt || 0 : now;
+  claims.sid = previous ? previous.sid : crypto.randomUUID();
   const body = toB64url(enc.encode(JSON.stringify(claims)));
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await sessionKey(env.CLOUDFACT_SESSION_SECRET), enc.encode(body)));
   return SESSION_COOKIE + '=' + body + '.' + toB64url(sig) + '; Path=/; HttpOnly; Secure; SameSite=Lax' + (remember ? '; Max-Age=' + REMEMBER_FOR : '');
@@ -22198,6 +22385,7 @@ async function readSession(request, env) {
 }
 /** Where to go after signing in: a path on this site, never another host and never back into sign-in. */
 function safeNext(value) {
+  if (value === KEYS_PAGE) return value;
   if (typeof value !== 'string' || value.length > 2048 || value[0] !== '/' || value[1] === '/' || /[\\\u0000-\u001f]/.test(value) || value.startsWith('/.cloudfact/')) return '/';
   return value;
 }
@@ -22210,18 +22398,19 @@ const siteOf = (url) => url.host.split('.')[0];
 function officialUrl(next, remember) {
   return LOGIN_PATH + '?' + new URLSearchParams({ remember: remember ? '1' : '', next }).toString();
 }
+const LOGIN_HEADERS = {
+  'content-type': 'text/html; charset=utf-8',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; connect-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+};
+${PASSKEY_JS}
 function loginPage(request, url, env) {
   const lang = langOf(request);
-  const login = officialUrl(safeNext(url.pathname + url.search), true);
-  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url), login });
-  const page = PAGE_HTML.replace('{{passkeySection}}', env.CLOUDFACT_PASSKEYS === '1' ? PASSKEY_HTML : '');
+  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url) });
+  const page = PAGE_HTML.replace('{{passkeySection}}', keyEnabled(env) ? PASSKEY_HTML : '');
   const html = page.replace(/\{\{(\w+)\}\}/g, (_, k) => escapeHtml(slots[k] === undefined ? '' : slots[k]));
-  return reply(200, html, {
-    'content-type': 'text/html; charset=utf-8',
-    'content-security-policy': "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-    'referrer-policy': 'no-referrer',
-    'x-content-type-options': 'nosniff',
-  });
+  return reply(200, html, LOGIN_HEADERS);
 }
 const jsonReply = (status, body, headers) => reply(status, JSON.stringify(body), { 'content-type': 'application/json; charset=utf-8', ...headers });
 /** The address as the Stash takes it: trimmed, case-folded, and shaped like an address; otherwise null. */
@@ -22323,7 +22512,8 @@ async function askCode(request, env, ctx, url, t, lang, payload) {
       nonce = null;
     }
     if (!nonce) return jsonReply(502, { error: t.accessDown, official: officialUrl(next, remember) });
-    return jsonReply(200, { ok: true, request: nonce, message: t.generic });
+    const guidance = lang==='pt' ? 'Use o código mais recente nesta aba em até 10 minutos.' : 'Use the newest code in this tab within 10 minutes.';
+    return jsonReply(200, { ok: true, request: nonce, message: t.generic + ' ' + guidance });
   }
   const id = newRequest();
   const code = newCode();
@@ -22338,7 +22528,7 @@ async function askCode(request, env, ctx, url, t, lang, payload) {
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(sending);
     else await sending;
   }
-  return jsonReply(200, { ok: true, request: id, message: t.generic });
+  return jsonReply(200, { ok: true, request: id, message: t.generic, ttl: 3600000 });
 }
 /** POST /.cloudfact/enter {request, code, remember, next} → { ok, next } plus the session cookie. */
 async function enterCode(request, env, url, t, payload) {
@@ -22388,6 +22578,7 @@ async function enterCode(request, env, url, t, payload) {
  * through, with a fresh cookie to send back (or null).
  */
 async function signIn(request, env, url, ctx) {
+  if(url.pathname.startsWith(KEYS_API))return {response:await keyRoute(request,env,url)};
   if (url.pathname === LOGIN_PATH) {
     // Cloudflare Access guards this one path: a request only gets here signed in, with its token
     let claims = false;
@@ -22431,9 +22622,15 @@ async function signIn(request, env, url, ctx) {
     }
   }
   const session = await readSession(request, env);
+  if (url.pathname === KEYS_PAGE || url.pathname === KEYS_PAGE + '/confirm') {
+    if(!keyEnabled(env))return {response:reply(404,null)};
+    if(request.method!=='GET')return {response:reply(405,null,{allow:'GET'})};
+    if(!session||url.pathname!==KEYS_PAGE)return {response:loginPage(request,url,env)};
+    return {response:keyPage(request,url,session)};
+  }
   if (session) {
     const stale = session.r === 1 && Math.floor(Date.now() / 1000) - session.iat > RENEW_AFTER;
-    return { renew: stale ? await sessionCookie(env, session.e, true) : null };
+    return { renew: stale ? await sessionCookie(env, session.e, true, session) : null };
   }
   if (request.method === 'GET' && (request.headers.get('accept') || '').includes('text/html')) return { response: loginPage(request, url, env) };
   return { response: reply(401, 'cloudfact: not signed in. Open https://' + url.host + '/ to sign in.', { 'content-type': 'text/plain' }) };
@@ -22508,6 +22705,12 @@ var LOGIN_STORE_CONFIG = {
   durable_objects: { bindings: [{ name: "LOGIN", class_name: "CloudfactLogin" }] },
   migrations: [{ tag: "login-v1", new_sqlite_classes: ["CloudfactLogin"] }]
 };
+function loginBindings(passkeys) {
+  return [
+    ...LOGIN_STORE_CONFIG.durable_objects.bindings,
+    ...passkeys ? [{ name: "CLOUDFACT_KEYS", class_name: "CloudfactPasskeys", script_name: "cloudfact-passkeys" }] : []
+  ];
+}
 
 // src/backends/workers/store-js.ts
 var STORE_JS = String.raw`
@@ -22606,6 +22809,12 @@ export default {
       out.headers.set('cache-control', 'private, no-cache');
       out.headers.set('x-robots-tag', 'noindex, nofollow');
       if (gate.renew) out.headers.append('set-cookie', gate.renew);
+      if (keyEnabled(env) && env.CLOUDFACT_CONTROL === '1' && (url.pathname==='/' || url.pathname==='/index.html')
+          && out.headers.get('content-type')?.includes('text/html')) {
+        return new HTMLRewriter().on('header .tools', {element(element) {
+          element.append('<a href="/.cloudfact/passkeys" class="mini" style="text-decoration:none;white-space:nowrap">Passkeys</a>', {html:true});
+        }}).transform(out);
+      }
       return out;
     }
     const key = env.CLOUDFACT_KEY;
@@ -22641,7 +22850,7 @@ export default {
   },
 };
 `;
-function wranglerConfig(name, compatibilityDate) {
+function wranglerConfig(name, compatibilityDate, passkeys = false) {
   return JSON.stringify(
     {
       name,
@@ -22651,7 +22860,7 @@ function wranglerConfig(name, compatibilityDate) {
       preview_urls: false,
       assets: { directory: "../site", binding: "ASSETS", run_worker_first: true },
       ratelimits: [{ name: "SESSION_LIMIT", namespace_id: "1001", simple: { limit: 10, period: 60 } }],
-      durable_objects: { bindings: [...LOGIN_STORE_CONFIG.durable_objects.bindings, STORE_CONFIG.binding] },
+      durable_objects: { bindings: [...loginBindings(passkeys), STORE_CONFIG.binding] },
       migrations: [...LOGIN_STORE_CONFIG.migrations, STORE_CONFIG.migration]
     },
     null,
@@ -22705,7 +22914,7 @@ export default {
   },
 };
 `;
-function proxyWranglerConfig(name, compatibilityDate) {
+function proxyWranglerConfig(name, compatibilityDate, passkeys = false) {
   return JSON.stringify(
     {
       name,
@@ -22714,7 +22923,8 @@ function proxyWranglerConfig(name, compatibilityDate) {
       workers_dev: true,
       preview_urls: false,
       ratelimits: [{ name: "SESSION_LIMIT", namespace_id: "1001", simple: { limit: 10, period: 60 } }],
-      ...LOGIN_STORE_CONFIG
+      durable_objects: { bindings: loginBindings(passkeys) },
+      migrations: LOGIN_STORE_CONFIG.migrations
     },
     null,
     2
@@ -22722,12 +22932,14 @@ function proxyWranglerConfig(name, compatibilityDate) {
 }
 
 // src/services/access.ts
+import fs6 from "fs";
+import path5 from "path";
 var API = "https://api.cloudflare.com/client/v4";
 var ACCESS_TOKEN_HELP = 'Cloudflare Access needs an API token (the browser login has no Access scopes). Create one at https://dash.cloudflare.com/profile/api-tokens \u2192 Create Token \u2192 template "Edit Cloudflare Workers" \u2192 add permissions "Access: Apps and Policies \u2014 Edit" and "Access: Organizations, Identity Providers, and Groups \u2014 Edit" \u2192 then run: cloudfact login --token <token>';
 function apiClient(token, fetchImpl = fetch) {
   return {
-    async request(method, path10, body) {
-      const res = await fetchImpl(API + path10, {
+    async request(method, path11, body) {
+      const res = await fetchImpl(API + path11, {
         method,
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: body === void 0 ? void 0 : JSON.stringify(body)
@@ -22739,7 +22951,7 @@ function apiClient(token, fetchImpl = fetch) {
       }
       if (!res.ok || env?.success === false) {
         const msg = env?.errors?.map((e) => `${e.code}: ${e.message}`).join("; ") || `HTTP ${res.status}`;
-        throw new Error(`Cloudflare API ${method} ${path10} failed \u2014 ${msg}`);
+        throw new Error(`Cloudflare API ${method} ${path11} failed \u2014 ${msg}`);
       }
       return env.result;
     }
@@ -22771,6 +22983,12 @@ async function ensureOrganization(ctx, teamName) {
   writeConfig({ ...readConfig(), cloudflareTeamDomain: authDomain });
   return authDomain;
 }
+function hasRegistry(domain) {
+  const file = path5.join(HOME, "passkeys.json");
+  if (!fs6.existsSync(file)) return false;
+  const config2 = JSON.parse(fs6.readFileSync(file, "utf8"));
+  return Array.isArray(config2.origins) && config2.origins.includes("https://" + domain);
+}
 async function loginProviders(ctx) {
   const base = `/accounts/${ctx.accountId}/access/identity_providers`;
   const list = await ctx.client.request("GET", base);
@@ -22792,14 +23010,14 @@ async function upsertAccessApp(ctx, opts) {
   const existing = apps.find((a) => a.domain === domain) ?? apps.find((a) => a.domain === opts.domain);
   const allowed = existing?.allowed_idps;
   const methods = allowed?.length ? providers.filter((p) => allowed.includes(p.id)) : providers;
-  const passkeys = methods.some((p) => p.type === "passkeys");
+  const passkeys = hasRegistry(opts.domain);
   const body = {
     name: `cloudfact: ${opts.name}`,
     domain,
     type: "self_hosted",
     session_duration: opts.sessionDuration ?? "24h",
     ...allowed?.length ? { allowed_idps: allowed } : {},
-    auto_redirect_to_identity: !passkeys && methods.length === 1,
+    auto_redirect_to_identity: !passkeys && methods.length === 1 && methods[0].type !== "passkeys",
     app_launcher_visible: false,
     policies: [{ name: "cloudfact allow list", decision: "allow", include: emails.map((email2) => ({ email: { email: email2 } })) }]
   };
@@ -22908,8 +23126,8 @@ function bearer(cfg = readConfig()) {
   if (oauth) return { token: oauth, accountId: creds?.accountId ?? cfg.cloudflareAccountId ?? null };
   return null;
 }
-async function api(token, method, path10, body, fetchImpl = fetch) {
-  const res = await fetchImpl(API2 + path10, {
+async function api(token, method, path11, body, fetchImpl = fetch) {
+  const res = await fetchImpl(API2 + path11, {
     method,
     headers: { Authorization: `Bearer ${token}`, ...body === void 0 ? {} : { "Content-Type": "application/json" } },
     body: body === void 0 ? void 0 : JSON.stringify(body)
@@ -22921,7 +23139,7 @@ async function api(token, method, path10, body, fetchImpl = fetch) {
   }
   if (!res.ok || env?.success === false) {
     const msg = env?.errors?.map((e) => `${e.code}: ${e.message}`).join("; ") || `HTTP ${res.status}`;
-    throw new Error(`Cloudflare API ${method} ${path10} failed \u2014 ${msg}`);
+    throw new Error(`Cloudflare API ${method} ${path11} failed \u2014 ${msg}`);
   }
   return env.result;
 }
@@ -23102,28 +23320,28 @@ function sessionSecret(name) {
   return secret;
 }
 function deployWithSecrets(args, values, opts) {
-  const file = path5.join(opts.cwd, ".deploy-secrets.json");
-  fs6.writeFileSync(file, JSON.stringify(values), { mode: 384 });
+  const file = path6.join(opts.cwd, ".deploy-secrets.json");
+  fs7.writeFileSync(file, JSON.stringify(values), { mode: 384 });
   try {
     return runWrangler([...args, "--secrets-file", file], opts);
   } finally {
-    fs6.rmSync(file, { force: true });
+    fs7.rmSync(file, { force: true });
   }
 }
 function stageDir(src, dst) {
-  fs6.rmSync(dst, { recursive: true, force: true });
-  fs6.mkdirSync(dst, { recursive: true });
+  fs7.rmSync(dst, { recursive: true, force: true });
+  fs7.mkdirSync(dst, { recursive: true });
   let count = 0;
   const walk = (from, to) => {
-    for (const entry of fs6.readdirSync(from, { withFileTypes: true })) {
+    for (const entry of fs7.readdirSync(from, { withFileTypes: true })) {
       if (entry.name.startsWith(".") || entry.name === "node_modules" || entry.isSymbolicLink()) continue;
-      const a = path5.join(from, entry.name);
-      const b = path5.join(to, entry.name);
+      const a = path6.join(from, entry.name);
+      const b = path6.join(to, entry.name);
       if (entry.isDirectory()) {
-        fs6.mkdirSync(b);
+        fs7.mkdirSync(b);
         walk(a, b);
       } else if (entry.isFile()) {
-        fs6.copyFileSync(a, b);
+        fs7.copyFileSync(a, b);
         count += 1;
       }
     }
@@ -23141,14 +23359,14 @@ async function deployWorkers(t) {
   }
   if (t.store && !t.private && !t.access?.length) throw new Error("--store needs a gate in front of the page: drop --public");
   const dir = deployDir(t.name);
-  const site = path5.join(dir, "site");
-  const cwd = path5.join(dir, "empty");
-  fs6.mkdirSync(cwd, { recursive: true, mode: 448 });
+  const site = path6.join(dir, "site");
+  const cwd = path6.join(dir, "empty");
+  fs7.mkdirSync(cwd, { recursive: true, mode: 448 });
   let files;
   if (t.mode === "file") {
-    fs6.rmSync(site, { recursive: true, force: true });
-    fs6.mkdirSync(site, { recursive: true });
-    fs6.copyFileSync(t.file, path5.join(site, "index.html"));
+    fs7.rmSync(site, { recursive: true, force: true });
+    fs7.mkdirSync(site, { recursive: true });
+    fs7.copyFileSync(t.file, path6.join(site, "index.html"));
     files = 1;
   } else {
     files = stageDir(t.root, site);
@@ -23167,14 +23385,15 @@ async function deployWorkers(t) {
     files
   });
   const compatibilityDate = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-  const logFile = path5.join(dir, "wrangler.log");
+  const logFile = path6.join(dir, "wrangler.log");
   let r;
   let access = null;
   const accessCtx = t.access?.length ? accessContext(cfg) : null;
   const control = accessCtx ? t.control ?? null : null;
   const deployAccessWorker = (app) => {
-    const workerDir = path5.join(dir, "worker");
-    const args = ["deploy", "--config", path5.join(workerDir, "wrangler.jsonc"), ...accessVars(app)];
+    const workerDir = path6.join(dir, "worker");
+    const args = ["deploy", "--config", path6.join(workerDir, "wrangler.jsonc"), ...accessVars(app)];
+    fs7.writeFileSync(path6.join(workerDir, "wrangler.jsonc"), wranglerConfig(t.name, compatibilityDate, app.passkeys));
     const values = { CLOUDFACT_SESSION_SECRET: sessionSecret(t.name) };
     if (control) {
       values.CLOUDFACT_API_TOKEN = control.token;
@@ -23187,19 +23406,18 @@ async function deployWorkers(t) {
   if (accessCtx) {
     const domain = `${t.name}.${await workersSubdomain(accessCtx)}.workers.dev`;
     access = await upsertAccessApp(accessCtx, { name: t.name, domain, emails: t.access });
-    const workerDir = path5.join(dir, "worker");
-    fs6.mkdirSync(workerDir, { recursive: true, mode: 448 });
-    fs6.writeFileSync(path5.join(workerDir, "index.js"), WORKER_SOURCE);
-    fs6.writeFileSync(path5.join(workerDir, "wrangler.jsonc"), wranglerConfig(t.name, compatibilityDate));
+    const workerDir = path6.join(dir, "worker");
+    fs7.mkdirSync(workerDir, { recursive: true, mode: 448 });
+    fs7.writeFileSync(path6.join(workerDir, "index.js"), WORKER_SOURCE);
     r = deployAccessWorker(access);
   } else if (t.private) {
-    const workerDir = path5.join(dir, "worker");
-    fs6.mkdirSync(workerDir, { recursive: true, mode: 448 });
-    fs6.writeFileSync(path5.join(workerDir, "index.js"), WORKER_SOURCE);
-    fs6.writeFileSync(path5.join(workerDir, "wrangler.jsonc"), wranglerConfig(t.name, compatibilityDate));
+    const workerDir = path6.join(dir, "worker");
+    fs7.mkdirSync(workerDir, { recursive: true, mode: 448 });
+    fs7.writeFileSync(path6.join(workerDir, "index.js"), WORKER_SOURCE);
+    fs7.writeFileSync(path6.join(workerDir, "wrangler.jsonc"), wranglerConfig(t.name, compatibilityDate));
     const vars = t.keyExpiresAt ? ["--var", `CLOUDFACT_KEY_EXPIRES:${t.keyExpiresAt}`] : [];
     if (t.store) vars.push("--var", "CLOUDFACT_STORE:1");
-    r = runWrangler(["deploy", "--config", path5.join(workerDir, "wrangler.jsonc"), ...vars], { cfg, creds, cwd: workerDir, logFile });
+    r = runWrangler(["deploy", "--config", path6.join(workerDir, "wrangler.jsonc"), ...vars], { cfg, creds, cwd: workerDir, logFile });
     if (r.status === 0) {
       const s = putSecret(t.name, "CLOUDFACT_KEY", t.key, { cwd: workerDir, logFile });
       if (s.status !== 0) r = { status: s.status, text: `${r.text}
@@ -23265,18 +23483,18 @@ function putSecret(name, secretName, value, opts) {
 }
 function rotateWorkersKey(name, key, keyExpiresAt) {
   const dir = deployDir(name);
-  const workerDir = path5.join(dir, "worker");
-  if (!fs6.existsSync(path5.join(workerDir, "wrangler.jsonc")))
+  const workerDir = path6.join(dir, "worker");
+  if (!fs7.existsSync(path6.join(workerDir, "wrangler.jsonc")))
     throw new Error("this Workers deploy is public; redeploy it without --public to make it private");
-  const s = putSecret(name, "CLOUDFACT_KEY", key, { cwd: workerDir, logFile: path5.join(dir, "wrangler.log") });
+  const s = putSecret(name, "CLOUDFACT_KEY", key, { cwd: workerDir, logFile: path6.join(dir, "wrangler.log") });
   if (s.status !== 0) throw new Error(`wrangler secret put failed:
 ${s.text.slice(-800)}`);
   if (keyExpiresAt !== void 0) {
     const vars = keyExpiresAt ? ["--var", `CLOUDFACT_KEY_EXPIRES:${keyExpiresAt}`] : [];
     if (readState(name)?.store) vars.push("--var", "CLOUDFACT_STORE:1");
-    const r = runWrangler(["deploy", "--config", path5.join(workerDir, "wrangler.jsonc"), ...vars], {
+    const r = runWrangler(["deploy", "--config", path6.join(workerDir, "wrangler.jsonc"), ...vars], {
       cwd: workerDir,
-      logFile: path5.join(dir, "wrangler.log")
+      logFile: path6.join(dir, "wrangler.log")
     });
     if (r.status !== 0) throw new Error(`wrangler deploy failed:
 ${r.text.slice(-800)}`);
@@ -23293,7 +23511,7 @@ async function deleteWorker(name) {
       notes.push(`failed to delete access app: ${e.message}`);
     }
   }
-  const r = runWrangler(["delete", "--name", name, "--force"], { cwd: path5.join(deployDir(name), "empty") });
+  const r = runWrangler(["delete", "--name", name, "--force"], { cwd: path6.join(deployDir(name), "empty") });
   notes.unshift(r.status === 0 ? "worker deleted" : `failed to delete worker: ${r.text.slice(-400)}`);
   return notes.join("; ");
 }
@@ -23303,21 +23521,23 @@ async function deployAccessProxy(t) {
   if (!creds) throw new Error("--access needs a Cloudflare sign-in: `cloudfact login --token <token>`");
   const ctx = accessContext(cfg);
   const dir = deployDir(t.name);
-  const workerDir = path5.join(dir, "worker");
-  fs6.mkdirSync(workerDir, { recursive: true, mode: 448 });
+  const workerDir = path6.join(dir, "worker");
+  fs7.mkdirSync(workerDir, { recursive: true, mode: 448 });
   const compatibilityDate = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-  fs6.writeFileSync(path5.join(workerDir, "index.js"), PROXY_WORKER_SOURCE);
-  fs6.writeFileSync(path5.join(workerDir, "wrangler.jsonc"), proxyWranglerConfig(t.name, compatibilityDate));
-  const logFile = path5.join(dir, "wrangler.log");
-  const config2 = path5.join(workerDir, "wrangler.jsonc");
+  fs7.writeFileSync(path6.join(workerDir, "index.js"), PROXY_WORKER_SOURCE);
+  const logFile = path6.join(dir, "wrangler.log");
+  const config2 = path6.join(workerDir, "wrangler.jsonc");
   const secrets = { CLOUDFACT_SESSION_SECRET: sessionSecret(t.name) };
   if (t.originKey) secrets.CLOUDFACT_ORIGIN_KEY = t.originKey;
-  const deployOnce = (a) => deployWithSecrets(["deploy", "--config", config2, ...accessVars(a), "--var", `CLOUDFACT_ORIGIN:${t.origin}`], secrets, {
-    cfg,
-    creds,
-    cwd: workerDir,
-    logFile
-  });
+  const deployOnce = (a) => {
+    fs7.writeFileSync(config2, proxyWranglerConfig(t.name, compatibilityDate, a.passkeys));
+    return deployWithSecrets(["deploy", "--config", config2, ...accessVars(a), "--var", `CLOUDFACT_ORIGIN:${t.origin}`], secrets, {
+      cfg,
+      creds,
+      cwd: workerDir,
+      logFile
+    });
+  };
   let access = await upsertAccessApp(ctx, {
     name: t.name,
     domain: `${t.name}.${await workersSubdomain(ctx)}.workers.dev`,
@@ -23668,8 +23888,8 @@ ${sections || '<p class="empty">Nothing published yet.</p>'}
 }
 
 // src/services/snapshot.ts
-import fs7 from "fs";
-import path6 from "path";
+import fs8 from "fs";
+import path7 from "path";
 var MAX_HTML = 6e4;
 var MAX_CSS = 2e4;
 var FETCH_TIMEOUT = 4e3;
@@ -23685,17 +23905,17 @@ async function get(url, headers = {}) {
   }
 }
 function fromDisk(root, file) {
-  const entry = file ?? path6.join(root, "index.html");
+  const entry = file ?? path7.join(root, "index.html");
   try {
-    const html = fs7.readFileSync(entry, "utf8").slice(0, MAX_HTML);
-    const base = file ? path6.dirname(file) : root;
+    const html = fs8.readFileSync(entry, "utf8").slice(0, MAX_HTML);
+    const base = file ? path7.dirname(file) : root;
     return {
       html,
       resolve: async (rel) => {
-        const target = path6.resolve(base, rel);
-        if (!target.startsWith(path6.resolve(base))) return null;
+        const target = path7.resolve(base, rel);
+        if (!target.startsWith(path7.resolve(base))) return null;
         try {
-          return fs7.readFileSync(target, "utf8").slice(0, MAX_CSS);
+          return fs8.readFileSync(target, "utf8").slice(0, MAX_CSS);
         } catch {
           return null;
         }
@@ -23726,7 +23946,7 @@ var stripActive = (html) => html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, 
 async function snapshot(state, entry) {
   let html = null;
   let resolve = async () => null;
-  const disk = state?.root || state?.file ? fromDisk(state.root ?? path6.dirname(state.file), state.file ?? null) : null;
+  const disk = state?.root || state?.file ? fromDisk(state.root ?? path7.dirname(state.file), state.file ?? null) : null;
   if (disk) {
     html = disk.html;
     resolve = disk.resolve;
@@ -23766,28 +23986,28 @@ async function snapshots(entries, states) {
 import { spawn as spawn3, spawnSync as spawnSync4 } from "child_process";
 
 // src/services/codex.ts
-import fs8 from "fs";
+import fs9 from "fs";
 import os3 from "os";
-import path7 from "path";
+import path8 from "path";
 import { spawnSync as spawnSync3 } from "child_process";
 
 // src/services/auth.ts
-import path8 from "path";
+import path9 from "path";
 import readline from "readline/promises";
 import { spawn as spawn2 } from "child_process";
 
 // src/cloudfact.ts
 var hasSsh = () => spawnSync4("sh", ["-c", "command -v ssh"], { encoding: "utf8" }).status === 0;
 function resolveTarget(target) {
-  const abs = path9.resolve(target ?? ".");
+  const abs = path10.resolve(target ?? ".");
   let stat;
   try {
-    stat = fs9.statSync(abs);
+    stat = fs10.statSync(abs);
   } catch {
     throw new Error(`path does not exist: ${abs}`);
   }
-  if (stat.isDirectory()) return { mode: "dir", root: abs, file: null, defaultName: path9.basename(abs) };
-  return { mode: "file", root: null, file: abs, defaultName: path9.basename(abs, path9.extname(abs)) };
+  if (stat.isDirectory()) return { mode: "dir", root: abs, file: null, defaultName: path10.basename(abs) };
+  return { mode: "file", root: null, file: abs, defaultName: path10.basename(abs, path10.extname(abs)) };
 }
 function resolveBackend(choice) {
   const c = choice ?? "auto";
@@ -23914,9 +24134,12 @@ async function refreshCatalogPage(justDeployed) {
 }
 async function publishCatalog(opts = {}) {
   const c = await catalog();
-  const access = opts.access ?? (opts.public ? void 0 : await accountEmail() ?? void 0);
   const states = new Map(listDeploys().map((s) => [s.name, s]));
-  const name = slug(opts.name ?? readConfig().catalogDeploy ?? "cloudfacts");
+  const catalogName = readConfig().catalogDeploy;
+  const name = slug(opts.name ?? catalogName ?? "cloudfacts");
+  const existing = catalogName === name ? states.get(name)?.access : void 0;
+  const members = existing?.passkeys && existing.emails.length ? existing.emails : void 0;
+  const access = opts.access ?? (opts.public ? void 0 : members ?? await accountEmail() ?? void 0);
   withLocalSecrets(c, states, Boolean(access));
   const token = credentials()?.token;
   const control = access && token ? { accountId: c.accountId, token, targets: withControl(c, states, name) } : null;
@@ -23924,11 +24147,11 @@ async function publishCatalog(opts = {}) {
     c.projects.flatMap((p) => p.deploys).map((d) => ({ name: d.name, url: d.url, visibility: d.visibility })),
     states
   );
-  const dir = path9.join(HOME, "catalog");
-  fs9.mkdirSync(dir, { recursive: true, mode: 448 });
-  for (const file of fs9.existsSync(BRAND_DIR) ? fs9.readdirSync(BRAND_DIR) : [])
-    fs9.copyFileSync(path9.join(BRAND_DIR, file), path9.join(dir, file));
-  fs9.writeFileSync(path9.join(dir, "index.html"), galleryHtml(c, { title: opts.title, snapshots: shots, control: Boolean(control) }));
+  const dir = path10.join(HOME, "catalog");
+  fs10.mkdirSync(dir, { recursive: true, mode: 448 });
+  for (const file of fs10.existsSync(BRAND_DIR) ? fs10.readdirSync(BRAND_DIR) : [])
+    fs10.copyFileSync(path10.join(BRAND_DIR, file), path10.join(dir, file));
+  fs10.writeFileSync(path10.join(dir, "index.html"), galleryHtml(c, { title: opts.title, snapshots: shots, control: Boolean(control) }));
   const priv = !opts.public;
   const result = await deployWorkers({
     name,
@@ -24257,13 +24480,13 @@ function createServer() {
       description: "Publish a path from this machine and return the URL",
       argsSchema: { path: external_exports.string().describe("folder or .html file") }
     },
-    ({ path: path10 }) => ({
+    ({ path: path11 }) => ({
       messages: [
         {
           role: "user",
           content: {
             type: "text",
-            text: `Publish ${path10} with the cloudfact deploy tool and give me the public URL. If it fails, run doctor and logs and explain.`
+            text: `Publish ${path11} with the cloudfact deploy tool and give me the public URL. If it fails, run doctor and logs and explain.`
           }
         }
       ]

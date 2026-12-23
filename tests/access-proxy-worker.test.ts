@@ -69,9 +69,9 @@ describe('access proxy worker', () => {
 
   it('keeps the origin private until Access verifies the passkey user and the email is allowed', async () => {
     origins = [];
-    const enabled = { ...env, CLOUDFACT_PASSKEYS: '1' };
+    const enabled = { ...env, CLOUDFACT_PASSKEYS: '1', CLOUDFACT_KEYS: {} };
     const res = await call({ accept: 'text/html' }, enabled);
-    expect(await res.text()).toContain('id="passkey" href="/.cloudfact/login?remember=1&amp;next=%2Fpainel%3Fa%3D1"');
+    expect(await res.text()).toContain('Log in with a passkey');
     const url = 'https://app.example.workers.dev/.cloudfact/login?remember=1';
     const denied = await call(
       { 'cf-access-jwt-assertion': await jwt(keys.privateKey, 'k1', claims({ email: 'bob@example.com' })) },
