@@ -23,7 +23,9 @@ Node 20.19+ (see `.nvmrc`). `npm run inspect` opens the MCP Inspector against `d
 
 ## Releasing
 
-Every push to `main` is a release (continuous deployment):
+Publish from `main` by default. If the work started on a feature branch, integrate its tested commits into `main` before publishing. A feature branch push alone leaves the published version unchanged.
+
+On a checkout tracking `origin/main`, run `npm run check`, commit the changes including any regenerated files, and run `git push origin main`. Confirm that CI and the release workflow succeeded, then run `git pull --ff-only` on `main` to pick up the version commit.
 
 - Push without touching the version → the `release` workflow bumps the **patch** version itself (bot commit `chore(release): vx.y.z`), runs the full check, creates the tag and the GitHub release with generated notes, and publishes to npm when the `NPM_TOKEN` secret exists.
 - For a **minor or major** release, run `npm run bump x.y.z` (updates `package.json`, `server.json` and the plugin manifests), add a `CHANGELOG.md` entry, and push; that exact version is released.

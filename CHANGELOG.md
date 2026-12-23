@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Private sites can share sign-in across explicitly trusted origins while enforcing separate email allowlists. Signing out revokes the linked session.
+- Users can register and remove passkeys after a recent login and use them across configured sites.
+- A catalog can send branded login emails for selected apps through a private Resend binding. Codes expire after 10 minutes.
+
 - `cloudfact off` and `cloudfact on` without a name: put cloudfact away on this machine and get it back out. Off turns every live deploy here off and leaves nothing running (Workers lose their address; tunnels end their processes) and remembers what it turned off; on brings back exactly that, Workers on the same link and tunnels from the same folder or port on a new one. What was already off stays off; what cannot be switched is reported, and the next `on` tries it again.
 
 ### Fixed
