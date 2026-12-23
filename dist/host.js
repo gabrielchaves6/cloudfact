@@ -1,9 +1,9 @@
 import { createRequire as __cloudfactRequire } from 'node:module'; const require = __cloudfactRequire(import.meta.url);
 
 // src/backends/tunnel/host.ts
-import fs8 from "fs";
+import fs9 from "fs";
 import http2 from "http";
-import path7 from "path";
+import path8 from "path";
 import { spawn } from "child_process";
 
 // src/config.ts
@@ -128,8 +128,8 @@ function patchState(name2, patch) {
 
 // src/backends/workers/index.ts
 import crypto2 from "crypto";
-import fs6 from "fs";
-import path5 from "path";
+import fs7 from "fs";
+import path6 from "path";
 
 // src/services/wrangler.ts
 import fs4 from "fs";
@@ -643,13 +643,178 @@ async function keyRoute(request,env,url){
     });
     if(action==='authenticate'){
       if(!allowedEmails(env).includes(result.email))return reply(403,null);
-      return jsonReply(200,{next:safeNext(input.next)},{'set-cookie':await sessionCookie(env,result.email,input.remember!==false)});
+      return jsonReply(200,{next:safeNext(input.next)},{'set-cookie':await freshSession(request,env,url,result.email,input.remember!==false)});
     }
     if(action==='list')return jsonReply(200,{keys:result.keys});
     if(result.full)return jsonReply(200,{full:true});
     if(result.ok)return jsonReply(200,{ok:true});
     return reply(403,null);
   }catch{return reply(400,null)}
+}
+`;
+
+// src/backends/workers/mail-js.ts
+var MAIL_HTML = `<!doctype html>
+<html lang="{{lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>{{subject}}</title></head>
+<body style="margin:0;padding:0;background:#0d0d0d;color:#f4f4f1">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">{{preview}}</div>
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#0d0d0d">
+<tr><td align="center" style="padding:36px 16px 40px">
+<!--[if mso]><table role="presentation" width="476"><tr><td><![endif]-->
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="max-width:476px;font-family:Arial,Helvetica,sans-serif">
+<tr><td style="padding:0 4px 26px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td><img width="32" height="32" src="cid:cloudfact-mark" alt="" style="display:block;border:0"></td>
+<td style="padding-left:10px;font:600 23px/32px Arial,Helvetica,sans-serif;letter-spacing:-1px;color:#f4f4f1">Cloudfact</td>
+</tr></table></td></tr>
+<tr><td bgcolor="#171716" style="padding:28px 24px 26px;border:1px solid #333331;border-radius:18px">
+<h1 style="margin:0;color:#f4f4f1;font-size:24px;line-height:30px;letter-spacing:-.7px">{{title}}</h1>
+<p style="margin:12px 0 22px;color:#c7c7c3;font-size:15px;line-height:23px">{{intro}} <strong style="color:#f4f4f1">{{site}}</strong>.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td align="center" dir="ltr" bgcolor="#f4f4f1" style="border-radius:12px;padding:16px 0 16px 6px;font:700 32px/42px 'Courier New',monospace;color:#101010;letter-spacing:6px;white-space:nowrap;-webkit-user-select:all;user-select:all">{{code}}</td></tr>
+</table>
+<p style="margin:18px 0 0;font-size:14px;line-height:21px;color:#c7c7c3">{{valid}}</p>
+</td></tr>
+<tr><td style="padding:22px 4px 0;color:#aaa9a4;font-size:13px;line-height:20px">{{security}}</td></tr>
+</table><!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table></body></html>`;
+var MAIL_JS = String.raw`
+const MAIL_HTML=${JSON.stringify(MAIL_HTML)};
+const MAIL_MARK=${JSON.stringify(MARK.split(",")[1])};
+function loginMessage(lang,host,code) {
+  const slug=host.split('.')[0];
+  const site=/^cloudfacts?$/i.test(slug)?'Cloudfact':slug.split('-').map(p=>p.charAt(0).toUpperCase()+p.slice(1)).join(' ');
+  const minutes=CODE_TTL/60;
+  const content=lang==='pt'?{
+    lang:'pt-BR',site,code,
+    subject:'Código de acesso · '+site,
+    title:'Seu código de acesso',
+    intro:'Volte à aba em que pediu o código e digite os seis números para entrar em',
+    valid:'Este código vale por '+minutes+' minutos e só pode ser usado uma vez.',
+    security:'Não compartilhe este código com ninguém. Se você não tentou entrar, ignore este e-mail.'
+  }:{
+    lang:'en',site,code,
+    subject:'Sign-in code · '+site,
+    title:'Your sign-in code',
+    intro:'Return to the tab where you requested this code and enter the six digits to sign in to',
+    valid:'This code expires in '+minutes+' minutes and can only be used once.',
+    security:'Never share this code. If you didn’t try to sign in, you can ignore this email.'
+  };
+  const text=['Cloudfact',content.intro+' '+site+'.',code,content.valid,content.security].join('\n\n');
+  const html=MAIL_HTML.replace(/\{\{(\w+)\}\}/g,(_,k)=>escapeHtml(k==='preview'?content.subject+'. '+content.valid:content[k]));
+  return {subject:content.subject,text,html,attachments:[{filename:'cloudfact.png',content:MAIL_MARK,content_id:'cloudfact-mark',content_type:'image/png'}]};
+}
+`;
+var MAIL_RPC = String.raw`
+import { WorkerEntrypoint } from 'cloudflare:workers';
+export class CloudfactMailer extends WorkerEntrypoint {
+  async sendLogin(origin,lang,address,code,id) {
+    const env=this.env;
+    if(!env.RESEND_API_KEY || !(env.CLOUDFACT_MAIL_CLIENTS||'').split(',').includes(origin) ||
+      !allowedEmails(env).includes(address) || !['pt','en'].includes(lang) ||
+      typeof code!=='string' || !/^\d{6}$/.test(code) || typeof id!=='string' || !/^[A-Za-z0-9_-]{32}$/.test(id))return false;
+    return sendCode(env,lang,new URL(origin),address,code,id);
+  }
+}
+`;
+
+// src/backends/workers/sso-js.ts
+var SSO_BROWSER = String.raw`
+async function resumeSession(){
+  const peers = say.peers ? say.peers.split(',') : [];
+  if (!peers.length) return false;
+  let timeout;
+  async function send(url,body) {
+    const res=await fetch(url,{method:'POST',mode:'cors',redirect:'error',credentials:'include',cache:'no-store',
+      headers:{'content-type':'application/json','x-cloudfact-sso':'1'},body:JSON.stringify(body),signal:timeout});
+    if(!res.ok || res.status===204) return null;
+    return res.json();
+  }
+  $("#msg").textContent=say.checking;
+  try {
+    timeout=AbortSignal.timeout(3500);
+    const {challenge,next:active}=await send('/.cloudfact/sso/start',{next});
+    if(active) { pending.clear(); location.replace(active); return true; }
+    for (const peer of peers) {
+      const offered=await send(peer+'/.cloudfact/sso/offer',{challenge}).catch(()=>null);
+      if (!offered?.ticket) continue;
+      const done=await send('/.cloudfact/sso/accept',{peer,ticket:offered.ticket,next});
+      if(done?.next){
+        pending.clear();
+        location.replace(done.next);
+        return true;
+      }
+    }
+  } catch {}
+  return false;
+}
+`;
+var SSO_JS = String.raw`
+const SSO_PATH='/.cloudfact/sso/';
+const SSO_COOKIE='__Host-cloudfact_verifier';
+function ssoPeers(env,url){
+  if(!keyEnabled(env) || !env.CLOUDFACT_SSO_PEERS) return [];
+  return env.CLOUDFACT_SSO_PEERS.split(',').filter(peer=>{
+    try {
+      const p=new URL(peer);
+      return p.protocol==='https:' && p.origin===peer && p.origin!==url.origin;
+    }catch{return false}
+  });
+}
+async function ssoRegistry(env,origin,action,values) {
+  const ns=env.CLOUDFACT_KEYS;
+  const response=await ns.get(ns.idFromName('cloudfact')).fetch('https://keys/',{
+    method:'POST', body:JSON.stringify({origin,action,...values})
+  });
+  if(!response.ok) return null;
+  return response.json();
+}
+async function ssoRoute(request,env,url){
+  const peers=ssoPeers(env,url);
+  const action=url.pathname.slice(SSO_PATH.length);
+  if(!peers.length || !['start','offer','accept'].includes(action))return reply(404,null);
+  const from=request.headers.get('origin');
+  const offer=action==='offer';
+  if(offer ? !peers.includes(from) : from!==url.origin)return reply(403,null);
+  const headers=offer ? {
+    'access-control-allow-origin':from,'access-control-allow-credentials':'true','vary':'Origin',
+    'access-control-allow-methods':'POST','access-control-allow-headers':'content-type, x-cloudfact-sso',
+    'access-control-max-age':'300'
+  }:{};
+  if(offer && request.method==='OPTIONS')return reply(204,null,headers);
+  if(request.method!=='POST'||request.headers.get('x-cloudfact-sso')!=='1'||
+    request.headers.get('content-type')?.split(';')[0]!=='application/json')return reply(403,null);
+  if(Number(request.headers.get('content-length'))>4096)return reply(413,null);
+  try {
+    const body=await request.text();
+    if(body.length>4096)return reply(413,null);
+    const input=JSON.parse(body);
+    const session=await readSession(request,env);
+    if(offer) {
+      if(!session?.sid || !/^[a-f0-9]{64}$/.test(input.challenge))return reply(204,null,headers);
+      if(await limited(env,request,'sso-offer'))return reply(429,null,headers);
+      const grant=await ssoRegistry(env,url.origin,'sso-issue',{session,peer:from,challenge:input.challenge});
+      return grant?.ticket ? jsonReply(200,{ticket:grant.ticket},headers) : reply(204,null,headers);
+    }
+    // Never silently replace a signed-in account.
+    if(session)return jsonReply(200,{next:safeNext(input.next)});
+    if(action==='start') {
+      const verifier=newRequest();
+      return jsonReply(200,{challenge:await sha256(verifier)},{
+        'set-cookie':SSO_COOKIE+'='+verifier+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=60'
+      });
+    }
+    const verifier=cookieNamed(request,SSO_COOKIE);
+    if(!verifier || !peers.includes(input.peer) || typeof input.ticket!=='string')return reply(403,null);
+    if(await limited(env,request,'sso-accept'))return reply(429,null);
+    const grant=await ssoRegistry(env,url.origin,'sso-redeem',{ticket:input.ticket,peer:input.peer,challenge:await sha256(verifier)});
+    const claims=grant?.session;
+    if(!claims || !allowedEmails(env).includes(claims.e) || !env.CLOUDFACT_SESSION_SECRET)return reply(403,null);
+    return jsonReply(200,{next:safeNext(input.next)},{
+      'set-cookie':await sessionCookie(env,claims.e,claims.r===1,claims,true)
+    });
+  }catch{return reply(400,null,headers)}
 }
 `;
 
@@ -715,7 +880,11 @@ var PAGE_JS = String.raw`(() => {
     pending.clear(); asked = null;
     show("email");
   });
-  if (asked) { $("#email").value = asked.email; $("#remember").checked = asked.remember !== false; show("code"); } else show("email");
+  ${SSO_BROWSER}
+  resumeSession().then(done=>{
+    if(done)return;
+    if (asked) { $("#email").value = asked.email; $("#remember").checked = asked.remember !== false; show("code"); } else show("email");
+  });
 })();`;
 var PASSKEY_HTML = `<div class="divider" id="keyDivider">{{or}}</div>
 <button type="button" id="passkey">
@@ -746,7 +915,7 @@ button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px soli
 #msg:empty,#err:empty{display:none}
 .alt{display:block;margin:1rem auto 0;background:none;padding:.3rem;text-align:center;font-size:14px;color:#8e8e89}
 [hidden]{display:none!important}
-</style><body><div class="box" id="lock" data-site="{{site}}" data-check="{{check}}" data-offline="{{offline}}" data-failed="{{failed}}" data-cancelled="{{cancelled}}" data-key-error="{{keyError}}">
+</style><body><div class="box" id="lock" data-site="{{site}}" data-check="{{check}}" data-offline="{{offline}}" data-failed="{{failed}}" data-cancelled="{{cancelled}}" data-key-error="{{keyError}}" data-peers="{{peers}}" data-checking="{{checking}}">
 <img src="${MARK}" alt=""><h1 id="title">{{site}}</h1><p id="hint" hidden></p>
 <form id="emailForm" hidden><label class="field" for="email">{{yourEmail}}</label>
 <input id="email" type="email" autocomplete="email" required maxlength="254" spellcheck="false" autocapitalize="none" placeholder="{{placeholder}}">
@@ -759,7 +928,6 @@ button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px soli
 <button type="button" class="alt" id="back" hidden>{{other}}</button><a class="alt" id="official" href="/" hidden>{{official}}</a>
 <noscript><p id="err" style="display:block">{{noscript}}</p></noscript>
 </div><script>${PAGE_JS}</script></body></html>`;
-var MAIL_HTML = `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;max-width:420px;margin:0 auto;padding:28px 24px;background:#0d0d0d;color:#f4f4f1;border-radius:14px;text-align:center"><div style="font-size:18px;font-weight:600;margin:0 0 4px">CloudFact</div><div style="font-size:14px;color:#8e8e89;margin:0 0 18px">{{intro}}</div><div style="font-size:34px;font-weight:700;letter-spacing:6px;-webkit-user-select:all;user-select:all;margin:0 0 18px">{{code}}</div><div style="font-size:13px;color:#8e8e89">{{valid}}</div></div>`;
 var SESSION_JS = String.raw`
 // --- cloudfact's own sign-in: its page in front; the code by its own email, or by Access's behind it ---
 const SESSION_COOKIE = 'cloudfact_session';
@@ -773,10 +941,10 @@ const RENEW_AFTER = 86400; // a remembered sign-in is pushed forward at most onc
 const REQUEST_RETRY_MS = 1500;
 const MAIL_RETRY_MS = 3000;
 const RESEND = 'https://api.resend.com/emails';
-const MAIL_FROM = 'CloudFact <onboarding@resend.dev>'; // Resend's own domain: delivers to the account owner only
+const MAIL_FROM = 'Cloudfact <onboarding@resend.dev>'; // Resend's own domain: delivers to the account owner only
 const PAGE_HTML = ${JSON.stringify(PAGE_HTML)};
 const PASSKEY_HTML = ${JSON.stringify(PASSKEY_HTML)};
-const MAIL_HTML = ${JSON.stringify(MAIL_HTML)};
+${MAIL_JS}
 const TEXT = {
   en: { yourEmail: 'Your email', placeholder: 'you@example.com', remember: 'Remember me', getCode: 'Get a code', check: 'Check your email',
     passkey: 'Log in with a passkey', cancelled: 'Login cancelled. You can still use an email code.', keyError: 'Could not verify this passkey. Use an email code instead.', or: 'or',
@@ -786,8 +954,7 @@ const TEXT = {
     badEmail: 'Enter a valid email.', busy: 'Too many requests. Try again in a few minutes.', newCode: 'Ask for a new code.',
     sixDigits: 'Type the 6 digits of the code.', expired: 'Code expired. Ask for a new one.', wrong: 'Wrong code.',
     wrongLast: 'Wrong code. Ask for a new one.', refused: 'Request refused.', invalid: 'Invalid request.',
-    accessDown: 'Could not ask Cloudflare for a code', notReady: 'Sign-in is not set up for this site yet.',
-    subject: 'Your CloudFact code: ', intro: 'Your sign-in code for ', valid: 'Valid for 1 hour.' },
+    accessDown: 'Could not ask Cloudflare for a code', notReady: 'Sign-in is not set up for this site yet.' },
   pt: { yourEmail: 'Seu e-mail', placeholder: 'voce@exemplo.com', remember: 'Lembrar meu login', getCode: 'Receber um código', check: 'Confira seu e-mail',
     passkey: 'Entrar com passkey', cancelled: 'Login cancelado. Você pode usar o código por e-mail.', keyError: 'Não foi possível verificar a passkey. Use o código por e-mail.', or: 'ou',
     emailCode: 'Código do e-mail', signin: 'Entrar', other: 'Usar outro e-mail', official: 'Entrar pelo Cloudflare',
@@ -796,8 +963,7 @@ const TEXT = {
     badEmail: 'Informe um e-mail válido.', busy: 'Muitos pedidos. Tente de novo em alguns minutos.', newCode: 'Peça um novo código.',
     sixDigits: 'Digite os 6 números do código.', expired: 'Código vencido. Peça um novo.', wrong: 'Código incorreto.',
     wrongLast: 'Código incorreto. Peça um novo.', refused: 'Pedido recusado.', invalid: 'Pedido inválido.',
-    accessDown: 'Não deu para pedir o código ao Cloudflare', notReady: 'A entrada deste site ainda não foi configurada.',
-    subject: 'Seu código do CloudFact: ', intro: 'Seu código para entrar em ', valid: 'Vale por 1 hora.' },
+    accessDown: 'Não deu para pedir o código ao Cloudflare', notReady: 'A entrada deste site ainda não foi configurada.' },
 };
 function cookieNamed(request, name) {
   for (const part of (request.headers.get('cookie') || '').split(';')) {
@@ -824,16 +990,17 @@ async function sessionKey(secret) {
 function allowedEmails(env) {
   return (env.CLOUDFACT_ACCESS_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 }
-async function sessionCookie(env, email, remember, previous) {
+async function sessionCookie(env, email, remember, previous, transfer=false) {
   const now = Math.floor(Date.now() / 1000);
   const claims = { e: email, a: env.CLOUDFACT_ACCESS_AUD, r: remember ? 1 : 0, iat: now, exp: now + (remember ? REMEMBER_FOR : SESSION_FOR) };
   claims.authAt = previous ? previous.authAt || 0 : now;
   claims.sid = previous ? previous.sid : crypto.randomUUID();
+  if(transfer) claims.exp=Math.min(claims.exp,previous.exp);
   const body = toB64url(enc.encode(JSON.stringify(claims)));
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await sessionKey(env.CLOUDFACT_SESSION_SECRET), enc.encode(body)));
-  return SESSION_COOKIE + '=' + body + '.' + toB64url(sig) + '; Path=/; HttpOnly; Secure; SameSite=Lax' + (remember ? '; Max-Age=' + REMEMBER_FOR : '');
+  return SESSION_COOKIE + '=' + body + '.' + toB64url(sig) + '; Path=/; HttpOnly; Secure; SameSite=Lax' + (remember ? '; Max-Age=' + (claims.exp-now) : '');
 }
-async function readSession(request, env) {
+async function readSession(request, env, forRevocation=false) {
   const raw = cookieNamed(request, SESSION_COOKIE);
   if (!raw || !env.CLOUDFACT_SESSION_SECRET) return null;
   const parts = raw.split('.');
@@ -848,7 +1015,30 @@ async function readSession(request, env) {
   const now = Math.floor(Date.now() / 1000);
   if (!claims || typeof claims.exp !== 'number' || claims.exp <= now || claims.a !== env.CLOUDFACT_ACCESS_AUD) return null;
   if (typeof claims.e !== 'string' || !allowedEmails(env).includes(claims.e.toLowerCase())) return null;
+  const url=new URL(request.url);
+  if(ssoPeers(env,url).length) {
+    // A valid older cookie can open another site, but can never count as recent verification.
+    if(!claims.sid) {
+      claims.sid='legacy-'+await sha256(raw);
+      claims.authAt=0;
+    }
+    if(forRevocation)return claims;
+    const state=await ssoRegistry(env,url.origin,'sso-valid',{session:claims}).catch(()=>null);
+    if(!state?.ok)return null;
+  }
   return claims;
+}
+async function endLinkedSession(request,env,url) {
+  if(!ssoPeers(env,url).length)return true;
+  const session=await readSession(request,env,true);
+  if(!session)return true;
+  const result=await ssoRegistry(env,url.origin,'sso-revoke',{session}).catch(()=>null);
+  return !!result?.ok;
+}
+// Reverification replaces the old session everywhere. An old peer cannot sign the user back in after logout.
+async function freshSession(request,env,url,email,remember) {
+  if(!await endLinkedSession(request,env,url))throw Error('Could not replace session');
+  return sessionCookie(env,email,remember);
 }
 /** Where to go after signing in: a path on this site, never another host and never back into sign-in. */
 function safeNext(value) {
@@ -872,12 +1062,17 @@ const LOGIN_HEADERS = {
   'x-content-type-options': 'nosniff',
 };
 ${PASSKEY_JS}
+${SSO_JS}
 function loginPage(request, url, env) {
   const lang = langOf(request);
-  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url) });
+  const peers=url.pathname===KEYS_PAGE+'/confirm'?[]:ssoPeers(env,url);
+  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url), peers:peers.join(','),
+    checking:lang==='pt'?'Verificando sua sessão…':'Checking your session…' });
   const page = PAGE_HTML.replace('{{passkeySection}}', keyEnabled(env) ? PASSKEY_HTML : '');
   const html = page.replace(/\{\{(\w+)\}\}/g, (_, k) => escapeHtml(slots[k] === undefined ? '' : slots[k]));
-  return reply(200, html, LOGIN_HEADERS);
+  if(!peers.length)return reply(200, html, LOGIN_HEADERS);
+  const csp=LOGIN_HEADERS['content-security-policy'].replace("connect-src 'self'","connect-src 'self' "+peers.join(' '));
+  return reply(200,html,{...LOGIN_HEADERS,'content-security-policy':csp});
 }
 const jsonReply = (status, body, headers) => reply(status, JSON.stringify(body), { 'content-type': 'application/json; charset=utf-8', ...headers });
 /** The address as the Stash takes it: trimmed, case-folded, and shaped like an address; otherwise null. */
@@ -900,18 +1095,23 @@ function newCode() {
   return String(n % 1000000).padStart(6, '0');
 }
 const codeHash = (request, code) => sha256(request + ':' + code);
-const mailReady = (env) => Boolean(env.RESEND_API_KEY && env.LOGIN);
+const mailReady = (env) => Boolean((env.RESEND_API_KEY || env.CLOUDFACT_MAILER) && env.LOGIN);
 async function loginStore(env, body) {
   const stub = env.LOGIN.get(env.LOGIN.idFromName('login'));
   const res = await stub.fetch('https://login/', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
   return res.json();
 }
 /** Mails the code through Resend; one more try on a server error, a 429 or no network. Never logs the key or the code. */
-async function sendCode(env, lang, site, address, code, request) {
-  const t = TEXT[lang];
-  const html = MAIL_HTML.replace('{{intro}}', escapeHtml(t.intro + site)).replace('{{code}}', code).replace('{{valid}}', t.valid);
-  const payload = { from: env.CLOUDFACT_MAIL_FROM || MAIL_FROM, to: [address], subject: t.subject + code, text: t.subject + code + '\n\n' + t.valid + '\n', html };
-  const headers = { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json', 'user-agent': 'CloudFact-Login/1.0', 'idempotency-key': 'cloudfact-login-' + request };
+async function sendCode(env, lang, url, address, code, request) {
+  if(env.CLOUDFACT_MAILER){
+    try{
+      if(await env.CLOUDFACT_MAILER.sendLogin(url.origin,lang,address,code,request))return true;
+    }catch{}
+    console.log(JSON.stringify({mail:'failed',status:'mail-service'}));
+    return false;
+  }
+  const payload = { from: env.CLOUDFACT_MAIL_FROM || MAIL_FROM, to: [address], ...loginMessage(lang,url.host,code) };
+  const headers = { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json', 'user-agent': 'Cloudfact-Login/1.0', 'idempotency-key': 'cloudfact-login-' + request };
   let status = 'network';
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, MAIL_RETRY_MS));
@@ -920,7 +1120,7 @@ async function sendCode(env, lang, site, address, code, request) {
       status = res.status;
       if (res.ok) {
         console.log(JSON.stringify({ mail: 'sent' }));
-        return;
+        return true;
       }
       if (status < 500 && status !== 429) break;
     } catch {
@@ -928,6 +1128,7 @@ async function sendCode(env, lang, site, address, code, request) {
     }
   }
   console.log(JSON.stringify({ mail: 'failed', status }));
+  return false;
 }
 const form = (fields) => ({ method: 'POST', body: new URLSearchParams(fields).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' }, redirect: 'manual' });
 /** Access way: asks Access to mail a code. The nonce that goes with it, or null; one retry, as Access turns away bursts from Workers. */
@@ -991,11 +1192,11 @@ async function askCode(request, env, ctx, url, t, lang, payload) {
   if (stored.error === 'busy') return jsonReply(429, { error: t.busy });
   if (!stored.ok) return jsonReply(500, { error: t.failed });
   if (allowed) {
-    const sending = sendCode(env, lang, siteOf(url), address, code, id);
+    const sending = sendCode(env, lang, url, address, code, id);
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(sending);
     else await sending;
   }
-  return jsonReply(200, { ok: true, request: id, message: t.generic, ttl: 3600000 });
+  return jsonReply(200, { ok: true, request: id, message: t.generic, ttl: CODE_TTL*1000 });
 }
 /** POST /.cloudfact/enter {request, code, remember, next} → { ok, next } plus the session cookie. */
 async function enterCode(request, env, url, t, payload) {
@@ -1024,7 +1225,7 @@ async function enterCode(request, env, url, t, payload) {
       claims = false;
     }
     const who = claims && typeof claims.email === 'string' ? claims.email.toLowerCase() : '';
-    if (who && allowedEmails(env).includes(who)) return jsonReply(200, { ok: true, next }, { 'set-cookie': await sessionCookie(env, who, remember) });
+    if (who && allowedEmails(env).includes(who)) return jsonReply(200, { ok: true, next }, { 'set-cookie': await freshSession(request,env,url,who,remember) });
     return jsonReply(200, { ok: true, next: result.to.toString() }); // not the shape expected: the browser finishes the official way
   }
   if (!/^[A-Za-z0-9_-]{32}$/.test(id)) return jsonReply(400, { error: t.newCode });
@@ -1038,13 +1239,14 @@ async function enterCode(request, env, url, t, payload) {
   const who = typeof result.address === 'string' ? result.address : '';
   if (!allowedEmails(env).includes(who)) return jsonReply(400, { error: t.expired });
   console.log(JSON.stringify({ login: 'ok' }));
-  return jsonReply(200, { ok: true, next }, { 'set-cookie': await sessionCookie(env, who, remember) });
+  return jsonReply(200, { ok: true, next }, { 'set-cookie': await freshSession(request,env,url,who,remember) });
 }
 /**
  * Access mode, before anything else: { response } answers instead of the site; { renew } lets the request
  * through, with a fresh cookie to send back (or null).
  */
 async function signIn(request, env, url, ctx) {
+  if(url.pathname.startsWith(SSO_PATH))return {response:await ssoRoute(request,env,url)};
   if(url.pathname.startsWith(KEYS_API))return {response:await keyRoute(request,env,url)};
   if (url.pathname === LOGIN_PATH) {
     // Cloudflare Access guards this one path: a request only gets here signed in, with its token
@@ -1059,10 +1261,12 @@ async function signIn(request, env, url, ctx) {
       return { response: reply(403, 'cloudfact: Cloudflare Access did not vouch for an allowed email on this request.', { 'content-type': 'text/plain' }) };
     if (!env.CLOUDFACT_SESSION_SECRET) return { response: reply(503, 'cloudfact: sign-in is not configured for this site yet', { 'content-type': 'text/plain' }) };
     const remember = url.searchParams.get('remember') === '1';
-    return { response: reply(303, null, { location: safeNext(url.searchParams.get('next')), 'set-cookie': await sessionCookie(env, email, remember) }) };
+    return { response: reply(303, null, { location: safeNext(url.searchParams.get('next')), 'set-cookie': await freshSession(request,env,url,email,remember) }) };
   }
-  if (url.pathname === LOGOUT_PATH)
+  if (url.pathname === LOGOUT_PATH) {
+    if(!await endLinkedSession(request,env,url))return {response:reply(503,'Could not sign out. Try again.')};
     return { response: reply(303, null, { location: '/', 'set-cookie': SESSION_COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' }) };
+  }
   if (url.pathname === ASK_PATH || url.pathname === ENTER_PATH) {
     const lang = langOf(request);
     const t = TEXT[lang];
@@ -1107,7 +1311,7 @@ async function signIn(request, env, url, ctx) {
 // src/backends/workers/login-store-js.ts
 var LOGIN_STORE_JS = String.raw`
 // --- email-code sign-in state: one Durable Object per site ---
-const CODE_TTL = 3600; // seconds
+const CODE_TTL = 600; // seconds
 const CODE_TRIES = 5;
 const ADDRESS_LIMITS = [[900, 5], [86400, 30]]; // codes asked for one address: 5 per 15 min, 30 per day
 const ANYONE_LIMIT = [900, 60];
@@ -1304,6 +1508,10 @@ export default {
 };
 `;
 
+// src/backends/workers/account.ts
+import fs5 from "fs";
+import path4 from "path";
+
 // src/backends/workers/proxy-worker.ts
 var PROXY_WORKER_SOURCE = `// generated by cloudfact \u2014 access proxy worker
 ${ACCESS_JS}
@@ -1352,8 +1560,8 @@ export default {
 `;
 
 // src/services/access.ts
-import fs5 from "fs";
-import path4 from "path";
+import fs6 from "fs";
+import path5 from "path";
 function accessVars(app) {
   return [
     "--var",
@@ -1371,12 +1579,12 @@ function accessVars(app) {
 // src/backends/workers/index.ts
 function refreshAccessProxyOrigin(name2, origin) {
   const dir2 = deployDir(name2);
-  const config = path5.join(dir2, "worker", "wrangler.jsonc");
+  const config = path6.join(dir2, "worker", "wrangler.jsonc");
   const s = readState(name2);
-  if (!fs6.existsSync(config) || !s?.access) return;
+  if (!fs7.existsSync(config) || !s?.access) return;
   const r = runWrangler(["deploy", "--config", config, ...accessVars(s.access), "--var", `CLOUDFACT_ORIGIN:${origin}`], {
-    cwd: path5.join(dir2, "worker"),
-    logFile: path5.join(dir2, "wrangler.log")
+    cwd: path6.join(dir2, "worker"),
+    logFile: path6.join(dir2, "wrangler.log")
   });
   if (r.status !== 0) throw new Error(`wrangler deploy failed:
 ${r.text.slice(-800)}`);
@@ -1501,8 +1709,8 @@ function createProxy(opts) {
 }
 
 // src/backends/tunnel/static-server.ts
-import fs7 from "fs";
-import path6 from "path";
+import fs8 from "fs";
+import path7 from "path";
 var MIME = {
   ".html": "text/html; charset=utf-8",
   ".htm": "text/html; charset=utf-8",
@@ -1549,7 +1757,7 @@ function send2(res, code, body, headers = {}) {
 }
 var escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function listing(urlPath, absDir) {
-  const entries = fs7.readdirSync(absDir, { withFileTypes: true }).filter((e) => !e.name.startsWith(".")).sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
+  const entries = fs8.readdirSync(absDir, { withFileTypes: true }).filter((e) => !e.name.startsWith(".")).sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
   const rows = entries.map((e) => {
     const suffix = e.isDirectory() ? "/" : "";
     return `<li><a href="${escapeHtml(encodeURIComponent(e.name))}${suffix}">${escapeHtml(e.name + suffix)}</a></li>`;
@@ -1569,13 +1777,13 @@ function safeResolve(root, urlPath) {
   if (decoded.includes("\0")) return null;
   const parts = decoded.split("/").filter(Boolean);
   if (parts.some((p) => p === ".." || p.startsWith("."))) return null;
-  const abs = path6.resolve(root, ...parts);
-  if (abs !== root && !abs.startsWith(root + path6.sep)) return null;
+  const abs = path7.resolve(root, ...parts);
+  if (abs !== root && !abs.startsWith(root + path7.sep)) return null;
   return abs;
 }
 function createStaticHandler(opts) {
-  const root = opts.root ? path6.resolve(opts.root) : null;
-  const file = opts.file ? path6.resolve(opts.file) : null;
+  const root = opts.root ? path7.resolve(opts.root) : null;
+  const file = opts.file ? path7.resolve(opts.file) : null;
   const gate2 = opts.gate ?? staticGate(opts.key, opts.cookieName);
   return (req, res) => {
     const method = req.method ?? "GET";
@@ -1584,7 +1792,7 @@ function createStaticHandler(opts) {
     if (method !== "GET" && method !== "HEAD") return send2(res, 405, "method not allowed");
     let abs;
     if (opts.mode === "file") {
-      const allowed = /* @__PURE__ */ new Set(["/", "/index.html", `/${path6.basename(file ?? "")}`]);
+      const allowed = /* @__PURE__ */ new Set(["/", "/index.html", `/${path7.basename(file ?? "")}`]);
       if (!allowed.has(url.pathname)) return send2(res, 404, "not found");
       abs = file;
     } else {
@@ -1593,16 +1801,16 @@ function createStaticHandler(opts) {
     if (!abs) return send2(res, 404, "not found");
     let stat;
     try {
-      stat = fs7.statSync(abs);
+      stat = fs8.statSync(abs);
     } catch {
       return send2(res, 404, "not found");
     }
     if (stat.isDirectory()) {
       if (!url.pathname.endsWith("/")) return send2(res, 301, "", { Location: `${url.pathname}/${url.search}` });
-      const index = path6.join(abs, "index.html");
-      if (fs7.existsSync(index)) {
+      const index = path7.join(abs, "index.html");
+      if (fs8.existsSync(index)) {
         abs = index;
-        stat = fs7.statSync(index);
+        stat = fs8.statSync(index);
       } else {
         return send2(res, 200, listing(url.pathname, abs), { "Content-Type": "text/html; charset=utf-8" });
       }
@@ -1614,13 +1822,13 @@ function createStaticHandler(opts) {
     }
     res.writeHead(200, {
       ...BASE_HEADERS,
-      "Content-Type": MIME[path6.extname(abs).toLowerCase()] ?? "application/octet-stream",
+      "Content-Type": MIME[path7.extname(abs).toLowerCase()] ?? "application/octet-stream",
       "Content-Length": stat.size,
       ETag: etag,
       "Last-Modified": stat.mtime.toUTCString()
     });
     if (method === "HEAD") return res.end();
-    fs7.createReadStream(abs).on("error", () => res.destroy()).pipe(res);
+    fs8.createReadStream(abs).on("error", () => res.destroy()).pipe(res);
   };
 }
 
@@ -1737,9 +1945,9 @@ function startSshForward(localPort) {
   if (port) args.push("-p", String(port));
   if (identity) args.push("-i", identity);
   args.push(destination);
-  const logFd = fs8.openSync(path7.join(dir, "ssh.log"), "a");
+  const logFd = fs9.openSync(path8.join(dir, "ssh.log"), "a");
   ssh = spawn("ssh", args, { stdio: ["ignore", logFd, logFd], windowsHide: true });
-  fs8.closeSync(logFd);
+  fs9.closeSync(logFd);
   patchState(name, { sshPid: ssh.pid ?? null });
   log.ts(`ssh forward 127.0.0.1:${localPort} \u2192 ${destination}:${initial.targetPort}`);
   ssh.on("exit", (code, signal) => {
@@ -1759,7 +1967,7 @@ function startTunnel(port) {
     patchState(name, { status: "error", error: "cloudflared not found" });
     return;
   }
-  const logFd = fs8.openSync(path7.join(dir, "tunnel.log"), "a");
+  const logFd = fs9.openSync(path8.join(dir, "tunnel.log"), "a");
   tunnel = spawn(bin, ["tunnel", "--url", `http://127.0.0.1:${port}`, "--no-autoupdate", "--protocol", "http2"], {
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true
@@ -1772,7 +1980,7 @@ function startTunnel(port) {
   });
   let found = false;
   const scan = (chunk) => {
-    fs8.writeSync(logFd, chunk);
+    fs9.writeSync(logFd, chunk);
     if (found) return;
     const match = chunk.toString().match(TUNNEL_URL);
     if (!match) return;
@@ -1802,7 +2010,7 @@ function startTunnel(port) {
   tunnel.stdout?.on("data", scan);
   tunnel.stderr?.on("data", scan);
   tunnel.on("exit", (code, signal) => {
-    fs8.closeSync(logFd);
+    fs9.closeSync(logFd);
     tunnel = null;
     if (stopping) return;
     restarts += 1;
