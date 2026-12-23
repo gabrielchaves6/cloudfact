@@ -265,7 +265,7 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 function langOf(request) {
   return /^pt\b/i.test(request.headers.get('accept-language') || '') ? 'pt' : 'en';
 }
-const siteOf = (url) => url.host.split('.')[0];
+const siteOf = (url, env) => env.CLOUDFACT_CATALOG_ADDRESS === url.origin ? 'Cloudfact' : url.host.split('.')[0];
 /** The official way in, through Access's own page. */
 function officialUrl(next, remember) {
   return LOGIN_PATH + '?' + new URLSearchParams({ remember: remember ? '1' : '', next }).toString();
@@ -281,7 +281,7 @@ ${SSO_JS}
 function loginPage(request, url, env) {
   const lang = langOf(request);
   const peers=url.pathname===KEYS_PAGE+'/confirm'?[]:ssoPeers(env,url);
-  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url), peers:peers.join(','),
+  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url,env), peers:peers.join(','),
     checking:lang==='pt'?'Verificando sua sessão…':'Checking your session…' });
   const page = PAGE_HTML.replace('{{passkeySection}}', keyEnabled(env) ? PASSKEY_HTML : '');
   const html = page.replace(/\{\{(\w+)\}\}/g, (_, k) => escapeHtml(slots[k] === undefined ? '' : slots[k]));
@@ -325,7 +325,7 @@ async function sendCode(env, lang, url, address, code, request) {
     console.log(JSON.stringify({mail:'failed',status:'mail-service'}));
     return false;
   }
-  const payload = { from: env.CLOUDFACT_MAIL_FROM || MAIL_FROM, to: [address], ...loginMessage(lang,url.host,code) };
+  const payload = { from: env.CLOUDFACT_MAIL_FROM || MAIL_FROM, to: [address], ...loginMessage(lang,env.CLOUDFACT_CATALOG_ADDRESS===url.origin?'cloudfact':url.host,code) };
   const headers = { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json', 'user-agent': 'Cloudfact-Login/1.0', 'idempotency-key': 'cloudfact-login-' + request };
   let status = 'network';
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -457,7 +457,7 @@ async function enterCode(request, env, url, t, payload) {
   return jsonReply(200, { ok: true, next }, { 'set-cookie': await freshSession(request,env,url,who,remember) });
 }
 /**
- * Access mode, before anything else: { response } answers instead of the site; { renew } lets the request
+ * Access mode, before anything else: { response } answers instead of the site; { email, renew } lets the request
  * through, with a fresh cookie to send back (or null).
  */
 async function signIn(request, env, url, ctx) {
@@ -512,11 +512,11 @@ async function signIn(request, env, url, ctx) {
     if(!keyEnabled(env))return {response:reply(404,null)};
     if(request.method!=='GET')return {response:reply(405,null,{allow:'GET'})};
     if(!session||url.pathname!==KEYS_PAGE)return {response:loginPage(request,url,env)};
-    return {response:keyPage(request,url,session)};
+    return {response:keyPage(request,url,session,env)};
   }
   if (session) {
     const stale = session.r === 1 && Math.floor(Date.now() / 1000) - session.iat > RENEW_AFTER;
-    return { renew: stale ? await sessionCookie(env, session.e, true, session) : null };
+    return { email: session.e, renew: stale ? await sessionCookie(env, session.e, true, session) : null };
   }
   if (request.method === 'GET' && (request.headers.get('accept') || '').includes('text/html')) return { response: loginPage(request, url, env) };
   return { response: reply(401, 'cloudfact: not signed in. Open https://' + url.host + '/ to sign in.', { 'content-type': 'text/plain' }) };

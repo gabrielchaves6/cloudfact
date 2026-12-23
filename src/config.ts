@@ -59,10 +59,33 @@ export interface Config {
   cloudflareTeamDomain?: string;
   /** Name of the published catalog page, so deploys can keep it current. */
   catalogDeploy?: string | null;
+  /** Keep the local catalog management bridge running for real deletion from the page. */
+  catalogManage?: boolean;
   /** The "you can have an index of all this" hint is shown once, never again. */
   catalogHintShown?: boolean;
-  /** Deploys that `cloudfact off` (no name) turned off, for `cloudfact on` to bring back. */
+  /** Deploys parked by cloudfact off. */
   parked?: string[];
+}
+
+/** Keep the physical service name for all deployments and use the alias only for links. */
+export function catalogAddress(url: string): string {
+  try {
+    const { catalog, origins, sso } = JSON.parse(fs.readFileSync(path.join(HOME, 'passkeys.json'), 'utf8'));
+    const source = new URL(url).origin;
+    if (
+      catalog?.source === source &&
+      catalog.audience &&
+      origins.includes(catalog.address) &&
+      sso.includes(catalog.address) &&
+      sso.includes(source) &&
+      new URL(catalog.address).origin === catalog.address &&
+      catalog.address.startsWith('https://')
+    )
+      return catalog.address;
+  } catch {
+    /* The local address mapping is optional. */
+  }
+  return url;
 }
 
 export function readConfig(): Config {

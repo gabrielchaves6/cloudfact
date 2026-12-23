@@ -151,20 +151,16 @@ cloudfact catalog --publish                         # publish the page; later de
 
 Each entry says what the deploy is and who can open it: **Public**, **Private link** (key-gated),
 **Sign-in** (Cloudflare Access) or **App login** (the app behind it asks for its own username and
-password, which cloudfact cannot supply: record it with `cloudfact creds` and the card keeps it), and
+password, which cloudfact cannot supply: record it with `cloudfact creds` and the row keeps it), and
 **Static** (files served by Cloudflare) or **Server app** (an app
 with its own server behind the proxy). Quick tunnels have no account-side resource, so they are found on the
 machine itself: cloudfact asks the running `cloudflared` processes for their public hostname, which also
 surfaces pages still serving from here that this machine has no record of (flagged `no local record`:
 published by an older cloudfact, from another folder, or by another tool), next to the ones it does
-know (`local tunnel`). `--publish` deploys the
-catalog as a page with a card per deploy, search, a list view and a filter per project. Each card shows a
-real thumbnail, captured when the catalog is published from whatever this machine can already read: the
-published folder, the app's own port, or the URL with its private key. Thumbnails render with scripts off in a sandboxed frame, and a deploy this
-machine cannot see falls back to a monogram. The page never points a frame at a live site: doing so lets
-that site challenge the visitor for credentials.
+know (`local tunnel`). `--publish` publishes a searchable list with one row per deployment.
+Use the column headers to sort the list or filter by project, location, access and other details.
 
-Because the page is behind sign-in, it can also be the one place that opens everything: each card links
+Because the page is behind sign-in, it can also be the one place that opens everything: each row links
 to the deploy with its private key already in the link, so a page you are allowed to see opens in one
 click. `cloudfact creds <name> --user u --password p --note n` records the login of the app itself (a
 terminal, a dashboard) next to the deploy; it stays on this machine and is shown, behind a click, only on
@@ -188,8 +184,8 @@ every request with a short "this page is off" page, WebSockets included, so its 
 `trycloudflare.com` address survives the pause. Deploying it again also turns it on. `stop` and `rm`
 are still there when you want the local process ended or the deploy gone. MCP tool: `power`.
 
-**From the catalog page.** On a catalog behind sign-in, every card that can be switched has a ✕ in its
-corner: one click and a confirmation turn it off, and an off card shows `Off` and a **Turn on** button.
+**From the catalog page.** In a signed-in catalog, use the switch in the row's **Actions** column
+to turn a deployment off or back on.
 The page reads the live position of every switch when it opens, so it stays right after a change made
 elsewhere. For that, the catalog's Worker holds your API token as an encrypted Worker secret, together
 with the list of what it may switch; it does nothing else with it:
@@ -202,8 +198,7 @@ with the list of what it may switch; it does nothing else with it:
 - A catalog published with `--public`, or behind a key link, gets neither the switch nor the token;
   republishing a catalog without the switch removes both from its Worker.
 
-Tunnels started by a cloudfact older than this feature have no switch until they are started again
-(`--restart`); their cards simply have no ✕.
+For tunnels started with an older version of cloudfact, restart them with `--restart` to enable the switch.
 
 **Everything on this machine at once.** Without a name, `off` and `on` put cloudfact away and get it
 back out, for when you are done with it here until some unplanned day:

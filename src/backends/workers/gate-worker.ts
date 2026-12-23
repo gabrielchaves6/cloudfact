@@ -14,6 +14,7 @@ import { GATE_HTML } from '../tunnel/gate.js';
 import { CONTROL_JS } from './control-js.js';
 import { ACCESS_JS } from './access-js.js';
 import { SESSION_JS } from './session-js.js';
+import { PROFILE_JS } from './profile-js.js';
 import { LOGIN_STORE_CONFIG, LOGIN_STORE_JS, loginBindings } from './login-store-js.js';
 import { STORE_CONFIG, STORE_JS } from './store-js.js';
 
@@ -22,6 +23,7 @@ const COOKIE = 'cloudfact_access';
 const GATE_HTML = ${JSON.stringify(GATE_HTML)};
 ${ACCESS_JS}
 ${SESSION_JS}
+${PROFILE_JS}
 ${LOGIN_STORE_JS}
 ${STORE_JS}
 ${CONTROL_JS}
@@ -38,26 +40,35 @@ function cookieValue(request) {
   return null;
 }
 
-export default {
+const siteGate = {
   async fetch(request, env, ctx) {
     if (env.CLOUDFACT_ACCESS === '1') {
       if (!env.CLOUDFACT_ACCESS_AUD || !env.CLOUDFACT_ACCESS_TEAM) return reply(503, 'cloudfact: Cloudflare Access not configured for this site yet', { 'content-type': 'text/plain' });
       const url = new URL(request.url);
+      // Old login callbacks, sessions, SSO offers and write operations stay on their own origin.
+      if (env.CLOUDFACT_CATALOG_REDIRECT === '1' && url.origin === env.CLOUDFACT_CATALOG_SOURCE &&
+          (request.method === 'GET' || request.method === 'HEAD') &&
+          ['/', '/index.html', '/.cloudfact/passkeys', '/.cloudfact/passkeys/confirm'].includes(url.pathname)) {
+        return reply(302, null, {location: env.CLOUDFACT_CATALOG_ADDRESS + url.pathname + url.search, 'cache-control': 'no-store'});
+      }
       const gate = await signIn(request, env, url, ctx);
       if (gate.response) return gate.response;
       if (url.pathname === '/.cloudfact/store') return storeRoute(request, env, url);
       if (url.pathname.startsWith('/.cloudfact/')) return control(request, env, url);
+      const catalog = env.CLOUDFACT_CONTROL === '1' && request.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html');
+      // The static file's validators cannot identify a personalized response.
+      if (catalog) {
+        request = new Request(request);
+        request.headers.delete('if-none-match');
+        request.headers.delete('if-modified-since');
+      }
       const res = await env.ASSETS.fetch(request);
       const out = new Response(res.body, res);
       out.headers.set('cache-control', 'private, no-cache');
       out.headers.set('x-robots-tag', 'noindex, nofollow');
       if (gate.renew) out.headers.append('set-cookie', gate.renew);
-      if (keyEnabled(env) && env.CLOUDFACT_CONTROL === '1' && (url.pathname==='/' || url.pathname==='/index.html')
-          && out.headers.get('content-type')?.includes('text/html')) {
-        return new HTMLRewriter().on('header .tools', {element(element) {
-          element.append('<a href="/.cloudfact/passkeys" class="mini" style="text-decoration:none;white-space:nowrap">Passkeys</a>', {html:true});
-        }}).transform(out);
-      }
+      if (catalog && out.status === 200 && out.headers.get('content-type')?.includes('text/html'))
+        return withProfile(out, gate.email, keyEnabled(env));
       return out;
     }
     const key = env.CLOUDFACT_KEY;
@@ -92,6 +103,7 @@ export default {
     return out;
   },
 };
+export default siteGate;
 `;
 
 export function wranglerConfig(name: string, compatibilityDate: string, passkeys = false): string {

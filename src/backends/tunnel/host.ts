@@ -183,7 +183,7 @@ function startTunnel(port: number): void {
     status: 'starting',
   });
   let found = false;
-  const scan = (chunk: Buffer) => {
+  const scan = async (chunk: Buffer) => {
     fs.writeSync(logFd, chunk);
     if (found) return;
     const match = chunk.toString().match(TUNNEL_URL);
@@ -204,7 +204,7 @@ function startTunnel(port: number): void {
     log.ts('tunnel ready:', url);
     if (proxied) {
       try {
-        refreshAccessProxyOrigin(name, url);
+        await refreshAccessProxyOrigin(name, url);
         log.ts('access proxy origin updated to', url);
       } catch (e) {
         log.ts('could not update the access proxy origin:', String(e));

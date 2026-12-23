@@ -22,10 +22,10 @@ describe('CloudFacts identity', () => {
     expect(html).not.toMatch(/font-weight:\s*(600|700|bold)/);
   });
 
-  it('the catalog page carries the name, the slogan and the mark', () => {
+  it('the catalog page carries the name and mark without a subtitle', () => {
     const html = galleryHtml(empty);
     expect(html).toContain('CloudFacts');
-    expect(html).toContain('Your stuff, flexible, everywhere.');
+    expect(html).not.toContain('Your stuff, flexible, everywhere.');
     expect(html).toContain('./symbol.png');
   });
 
@@ -75,7 +75,7 @@ describe('a page that asks for its own login', () => {
       ],
     });
     expect(html).toContain('App login');
-    expect(html).not.toContain('>Public<');
+    expect(html).not.toContain('class="pill vis-public"');
     expect(html).toContain('cloudfact creds');
   });
 });

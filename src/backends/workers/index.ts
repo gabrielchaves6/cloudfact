@@ -1,9 +1,10 @@
+import { restoreFavicon } from '../../services/favicon.js';
 /** "workers" backend: Cloudflare Workers with static assets (the successor of Pages). Fixed *.workers.dev URL. */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { readConfig } from '../../config.js';
-import { deployDir, readState, summarize, writeState } from '../../services/state.js';
+import { deployDir, pathBytes, readState, summarize, writeState } from '../../services/state.js';
 import { credentials, runWrangler } from '../../services/wrangler.js';
 import { WORKER_SOURCE, wranglerConfig } from './gate-worker.js';
 import { writeAccountWorker } from './account.js';
@@ -20,6 +21,7 @@ export interface WorkersTarget {
   private: boolean;
   key?: string | null;
   keyExpiresAt?: string | null;
+  linkLifetimeMs?: number;
   /** Emails allowed through Cloudflare Access; when set, identity replaces the key gate. */
   access?: string[] | null;
   /** Project this deploy belongs to in the account catalog. */
@@ -118,6 +120,7 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
     status: 'deploying',
     startedAt: prev?.startedAt ?? new Date().toISOString(),
     files,
+    bytes: pathBytes(site) ?? undefined,
   });
   const compatibilityDate = new Date().toISOString().slice(0, 10);
   const logFile = path.join(dir, 'wrangler.log');
@@ -197,6 +200,7 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
       project: t.project ?? null,
       visibility: accessCtx ? 'access' : t.private ? 'private' : 'public',
       kind: t.mode === 'proxy' ? 'app' : 'static',
+      bytes: readState(t.name)?.bytes ?? null,
     });
   } catch {
     /* best effort: a deploy must not fail because tagging did */
@@ -208,6 +212,7 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
     url,
     key: t.private && !accessCtx ? t.key : null,
     keyExpiresAt: t.private && !accessCtx ? (t.keyExpiresAt ?? null) : null,
+    linkLifetimeMs: t.private && !accessCtx ? t.linkLifetimeMs : undefined,
     privateUrl: t.private && !accessCtx && url ? `${url}/#key=${t.key}` : null,
     access,
     project: t.project ?? null,
@@ -218,6 +223,7 @@ export async function deployWorkers(t: WorkersTarget): Promise<DeployResult> {
     error: null,
   };
   writeState(t.name, state);
+  if (!control && (access || t.private)) await restoreFavicon(t.name);
   return { ...summarize(state), reused: false };
 }
 
@@ -315,11 +321,12 @@ export async function deployAccessProxy(t: AccessProxyTarget): Promise<{ url: st
     r = deployOnce(access);
     if (r.status !== 0) throw new Error(`wrangler deploy failed:\n${r.text.slice(-1500)}`);
   }
+  await restoreFavicon(t.name);
   return { url, access };
 }
 
 /** Points a live Access proxy at a new tunnel URL: cloudflared gets a new hostname on every restart. */
-export function refreshAccessProxyOrigin(name: string, origin: string): void {
+export async function refreshAccessProxyOrigin(name: string, origin: string): Promise<void> {
   const dir = deployDir(name);
   const config = path.join(dir, 'worker', 'wrangler.jsonc');
   const s = readState(name);
@@ -329,4 +336,5 @@ export function refreshAccessProxyOrigin(name: string, origin: string): void {
     logFile: path.join(dir, 'wrangler.log'),
   });
   if (r.status !== 0) throw new Error(`wrangler deploy failed:\n${r.text.slice(-800)}`);
+  await restoreFavicon(name);
 }

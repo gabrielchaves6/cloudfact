@@ -156,13 +156,13 @@ function recent(session) {
   const age = Date.now()/1000 - session?.authAt;
   return !!session?.sid && age >= 0 && age < 900;
 }
-function keyPage(request, url, session) {
+function keyPage(request, url, session, env) {
   const lang=langOf(request), t=keyLabels[lang];
   const fresh=recent(session);
   const content=fresh ?
     '<ul id="keys" hidden></ul><form id="register"><label for="name">'+t.label+'</label><input id="name" placeholder="'+t.defaultName+'" autocomplete="off" maxlength="64"><button id="add" type="submit">'+t.add+'</button></form>' :
     '<a class="action" href="/.cloudfact/passkeys/confirm">'+t.verify+'</a>';
-  const data={lang,content,site:escapeHtml(siteOf(url)),back:t.back,description:fresh?t.description:t.stale,labels:JSON.stringify(t)};
+  const data={lang,content,site:escapeHtml(siteOf(url,env)),back:t.back,description:fresh?t.description:t.stale,labels:JSON.stringify(t)};
   return reply(200,management.replace(/\{\{(\w+)\}\}/g,(_,k)=>data[k]),LOGIN_HEADERS);
 }
 async function keyRoute(request,env,url){

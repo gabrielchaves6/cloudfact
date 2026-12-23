@@ -1,14 +1,16 @@
 /** cloudfact public API: what the MCP server and the CLI expose. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { BIN_SCRIPT, BRAND_DIR, HOME, VERSION, readConfig, writeConfig } from './config.js';
+import { BIN_SCRIPT, BRAND_DIR, HOME, VERSION, catalogAddress, readConfig, writeConfig } from './config.js';
 import { deployTunnel, newKey, stopTunnel } from './backends/tunnel/index.js';
 import { POWER_PATH } from './backends/tunnel/power.js';
 import { deployAccessProxy, putSecret, rotateWorkersKey } from './backends/workers/index.js';
-import { expiryFrom } from './services/duration.js';
+import { expiryFrom, parseDuration } from './services/duration.js';
 import { accountEmail, bearer, catalog as readCatalog, publishedCatalogName, switchWorker, tagWorker } from './services/catalog.js';
+import { restoreFavicon } from './services/favicon.js';
+import { appOrigin } from './services/machines.js';
 import { galleryHtml } from './services/gallery.js';
-import { snapshots } from './services/snapshot.js';
+import { ensureCatalogManager } from './services/catalog-manager.js';
 import { deleteWorker, deployWorkers } from './backends/workers/index.js';
 import { cloudflaredVersion, findCloudflared } from './services/cloudflared.js';
 import {
@@ -100,6 +102,7 @@ export async function deploy(opts: DeployOptions = {}): Promise<DeployResult> {
           key: priv ? (keepKey ?? newKey()) : null,
           store: opts.store ?? (sameWorkers ? Boolean(prev?.store) : false),
           keyExpiresAt: priv ? expiryFrom(opts.expires) : null,
+          linkLifetimeMs: priv && opts.expires ? parseDuration(opts.expires) : undefined,
           access: opts.access ?? null,
           project: opts.project ?? null,
         })
@@ -119,7 +122,7 @@ export async function expose(opts: ExposeOptions): Promise<DeployResult> {
   if (!Number.isInteger(opts.port) || opts.port < 1 || opts.port > 65535) throw new Error(`invalid port: ${String(opts.port)}`);
   const ssh = opts.ssh?.destination
     ? { destination: opts.ssh.destination, port: opts.ssh.port, identity: opts.ssh.identity, strictHostKey: opts.ssh.strictHostKey }
-    : null;
+    : appOrigin(opts.name ? slug(opts.name) : undefined);
   const access = opts.access?.length ? opts.access : null;
   // With Access the tunnel keeps its key gate and only the Worker holds the key, so the
   // trycloudflare hostname is useless on its own; identity is what lets a person in.
@@ -243,7 +246,7 @@ export async function refreshCatalogPage(justDeployed: string): Promise<boolean>
 }
 
 /**
- * Publishes the catalog itself: a page with one card per cloudfact in the account, grouped by project,
+ * Publishes the catalog itself: a page with one row per cloudfact in the account, grouped by project,
  * showing whether each is public, key-gated or behind sign-in, and static or a server app.
  *
  * The page is an index of everything you host, so it asks for identity by default: without an explicit
@@ -251,7 +254,7 @@ export async function refreshCatalogPage(justDeployed: string): Promise<boolean>
  * private key link only when that email cannot be determined, and `public: true` still opts out.
  */
 export async function publishCatalog(
-  opts: { name?: string; project?: string; access?: string[]; public?: boolean; title?: string } = {},
+  opts: { name?: string; project?: string; access?: string[]; public?: boolean; title?: string; manage?: boolean } = {},
 ): Promise<DeployResult> {
   const c = await readCatalog();
   const states = new Map(listDeploys().map((s) => [s.name, s]));
@@ -261,20 +264,27 @@ export async function publishCatalog(
   const existing = catalogName === name ? states.get(name)?.access : undefined;
   const members = existing?.passkeys && existing.emails.length ? existing.emails : undefined;
   const access = opts.access ?? (opts.public ? undefined : (members ?? (await accountEmail()) ?? undefined));
+  // The catalog is the index, not one of the sites it lists.
+  c.projects = c.projects.map((p) => ({ ...p, deploys: p.deploys.filter((d) => d.name !== name) })).filter((p) => p.deploys.length > 0);
   withLocalSecrets(c, states, Boolean(access));
   // behind sign-in, the page is also where things get turned off: its Worker needs the API token for that
   const token = credentials()?.token;
   const control = access && token ? { accountId: c.accountId, token, targets: withControl(c, states, name) } : null;
-  const shots = await snapshots(
-    c.projects.flatMap((p) => p.deploys).map((d) => ({ name: d.name, url: d.url, visibility: d.visibility })),
-    states,
-  );
+  const manage = opts.manage ?? readConfig().catalogManage ?? false;
+  if (control && manage) {
+    const names = c.projects
+      .flatMap((p) => p.deploys)
+      .filter((d) => !d.untracked)
+      .map((d) => d.name);
+    control.targets.manager = { ...(await ensureCatalogManager()), names };
+    for (const d of c.projects.flatMap((p) => p.deploys)) d.removable = names.includes(d.name);
+  }
   const dir = path.join(HOME, 'catalog');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   // the page carries its own typography and mark: nothing is fetched from anywhere else at view time
   for (const file of fs.existsSync(BRAND_DIR) ? fs.readdirSync(BRAND_DIR) : [])
     fs.copyFileSync(path.join(BRAND_DIR, file), path.join(dir, file));
-  fs.writeFileSync(path.join(dir, 'index.html'), galleryHtml(c, { title: opts.title, snapshots: shots, control: Boolean(control) }));
+  fs.writeFileSync(path.join(dir, 'index.html'), galleryHtml(c, { title: opts.title, control: Boolean(control) }));
   const priv = !opts.public;
   const result = await deployWorkers({
     name,
@@ -288,15 +298,16 @@ export async function publishCatalog(
     project: opts.project ?? 'cloudfact',
     control,
   });
-  writeConfig({ ...readConfig(), catalogDeploy: result.name });
+  writeConfig({ ...readConfig(), catalogDeploy: result.name, catalogManage: manage });
   // marks the page so any machine can find it later and keep it current
   await tagWorker(result.name, {
     project: opts.project ?? 'cloudfact',
     visibility: result.access ? 'access' : result.privateUrl ? 'private' : 'public',
     kind: 'static',
     catalog: true,
+    bytes: result.bytes ?? null,
   }).catch(() => {});
-  return result;
+  return result.access && result.url ? { ...result, url: catalogAddress(result.url) } : result;
 }
 
 /**
@@ -311,10 +322,12 @@ export async function rotate(name: string, opts: { expires?: string } = {}): Pro
   if (s.backend === 'workers') {
     if (s.status !== 'deployed' || !s.url) throw new Error(`deploy "${name}" is not deployed`);
     rotateWorkersKey(name, key, keyExpiresAt);
+    await restoreFavicon(name);
   } else if (!isLive(s) || !s.url) {
     throw new Error(`deploy "${name}" is not running`);
   }
-  const next = { ...s, key, keyExpiresAt, privateUrl: `${s.url}/#key=${key}` };
+  const linkLifetimeMs = opts.expires ? parseDuration(opts.expires) : undefined;
+  const next = { ...s, key, keyExpiresAt, linkLifetimeMs, privateUrl: `${s.url}/#key=${key}` };
   writeState(name, next);
   return { ...summarize(next), reused: false };
 }

@@ -13,7 +13,7 @@ async function resumeSession(){
   }
   $("#msg").textContent=say.checking;
   try {
-    timeout=AbortSignal.timeout(3500);
+    timeout=AbortSignal.timeout(6500);
     const {challenge,next:active}=await send('/.cloudfact/sso/start',{next});
     if(active) { pending.clear(); location.replace(active); return true; }
     for (const peer of peers) {
@@ -34,9 +34,13 @@ async function resumeSession(){
 export const SSO_JS = String.raw`
 const SSO_PATH='/.cloudfact/sso/';
 const SSO_COOKIE='__Host-cloudfact_verifier';
-function ssoPeers(env,url){
-  if(!keyEnabled(env) || !env.CLOUDFACT_SSO_PEERS) return [];
-  return env.CLOUDFACT_SSO_PEERS.split(',').filter(peer=>{
+// The sign-in page only learns about providers. A client can request a grant
+// from its catalog, but cannot issue grants to the catalog or another client.
+function ssoPeers(env,url,offer=false){
+  if(!keyEnabled(env)) return [];
+  const extra=offer ? env.CLOUDFACT_SSO_CLIENTS : env.CLOUDFACT_SSO_SOURCES;
+  const origins=[env.CLOUDFACT_SSO_PEERS,extra].filter(Boolean).join(',');
+  return origins.split(',').filter(peer=>{
     try {
       const p=new URL(peer);
       return p.protocol==='https:' && p.origin===peer && p.origin!==url.origin;
@@ -52,11 +56,11 @@ async function ssoRegistry(env,origin,action,values) {
   return response.json();
 }
 async function ssoRoute(request,env,url){
-  const peers=ssoPeers(env,url);
   const action=url.pathname.slice(SSO_PATH.length);
+  const offer=action==='offer';
+  const peers=ssoPeers(env,url,offer);
   if(!peers.length || !['start','offer','accept'].includes(action))return reply(404,null);
   const from=request.headers.get('origin');
-  const offer=action==='offer';
   if(offer ? !peers.includes(from) : from!==url.origin)return reply(403,null);
   const headers=offer ? {
     'access-control-allow-origin':from,'access-control-allow-credentials':'true','vary':'Origin',

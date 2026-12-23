@@ -77,10 +77,10 @@ var require_code = __commonJS({
       }
       get names() {
         var _a;
-        return (_a = this._names) !== null && _a !== void 0 ? _a : this._names = this._items.reduce((names, c) => {
+        return (_a = this._names) !== null && _a !== void 0 ? _a : this._names = this._items.reduce((names2, c) => {
           if (c instanceof Name)
-            names[c.str] = (names[c.str] || 0) + 1;
-          return names;
+            names2[c.str] = (names2[c.str] || 0) + 1;
+          return names2;
         }, {});
       }
     };
@@ -215,26 +215,26 @@ var require_scope = __commonJS({
       toName(nameOrPrefix) {
         return nameOrPrefix instanceof code_1.Name ? nameOrPrefix : this.name(nameOrPrefix);
       }
-      name(prefix) {
-        return new code_1.Name(this._newName(prefix));
+      name(prefix2) {
+        return new code_1.Name(this._newName(prefix2));
       }
-      _newName(prefix) {
-        const ng = this._names[prefix] || this._nameGroup(prefix);
-        return `${prefix}${ng.index++}`;
+      _newName(prefix2) {
+        const ng = this._names[prefix2] || this._nameGroup(prefix2);
+        return `${prefix2}${ng.index++}`;
       }
-      _nameGroup(prefix) {
+      _nameGroup(prefix2) {
         var _a, _b;
-        if (((_b = (_a = this._parent) === null || _a === void 0 ? void 0 : _a._prefixes) === null || _b === void 0 ? void 0 : _b.has(prefix)) || this._prefixes && !this._prefixes.has(prefix)) {
-          throw new Error(`CodeGen: prefix "${prefix}" is not allowed in this scope`);
+        if (((_b = (_a = this._parent) === null || _a === void 0 ? void 0 : _a._prefixes) === null || _b === void 0 ? void 0 : _b.has(prefix2)) || this._prefixes && !this._prefixes.has(prefix2)) {
+          throw new Error(`CodeGen: prefix "${prefix2}" is not allowed in this scope`);
         }
-        return this._names[prefix] = { prefix, index: 0 };
+        return this._names[prefix2] = { prefix: prefix2, index: 0 };
       }
     };
     exports.Scope = Scope;
     var ValueScopeName = class extends code_1.Name {
-      constructor(prefix, nameStr) {
+      constructor(prefix2, nameStr) {
         super(nameStr);
-        this.prefix = prefix;
+        this.prefix = prefix2;
       }
       setValue(value, { property, itemIndex }) {
         this.value = value;
@@ -253,33 +253,33 @@ var require_scope = __commonJS({
       get() {
         return this._scope;
       }
-      name(prefix) {
-        return new ValueScopeName(prefix, this._newName(prefix));
+      name(prefix2) {
+        return new ValueScopeName(prefix2, this._newName(prefix2));
       }
       value(nameOrPrefix, value) {
         var _a;
         if (value.ref === void 0)
           throw new Error("CodeGen: ref must be passed in value");
         const name = this.toName(nameOrPrefix);
-        const { prefix } = name;
+        const { prefix: prefix2 } = name;
         const valueKey = (_a = value.key) !== null && _a !== void 0 ? _a : value.ref;
-        let vs = this._values[prefix];
+        let vs = this._values[prefix2];
         if (vs) {
           const _name = vs.get(valueKey);
           if (_name)
             return _name;
         } else {
-          vs = this._values[prefix] = /* @__PURE__ */ new Map();
+          vs = this._values[prefix2] = /* @__PURE__ */ new Map();
         }
         vs.set(valueKey, name);
-        const s = this._scope[prefix] || (this._scope[prefix] = []);
+        const s = this._scope[prefix2] || (this._scope[prefix2] = []);
         const itemIndex = s.length;
         s[itemIndex] = value.ref;
-        name.setValue(value, { property: prefix, itemIndex });
+        name.setValue(value, { property: prefix2, itemIndex });
         return name;
       }
-      getValue(prefix, keyOrRef) {
-        const vs = this._values[prefix];
+      getValue(prefix2, keyOrRef) {
+        const vs = this._values[prefix2];
         if (!vs)
           return;
         return vs.get(keyOrRef);
@@ -300,11 +300,11 @@ var require_scope = __commonJS({
       }
       _reduceValues(values, valueCode, usedValues = {}, getCode) {
         let code = code_1.nil;
-        for (const prefix in values) {
-          const vs = values[prefix];
+        for (const prefix2 in values) {
+          const vs = values[prefix2];
           if (!vs)
             continue;
-          const nameSet = usedValues[prefix] = usedValues[prefix] || /* @__PURE__ */ new Map();
+          const nameSet = usedValues[prefix2] = usedValues[prefix2] || /* @__PURE__ */ new Map();
           vs.forEach((name) => {
             if (nameSet.has(name))
               return;
@@ -406,11 +406,11 @@ var require_codegen = __commonJS({
         const rhs = this.rhs === void 0 ? "" : ` = ${this.rhs}`;
         return `${varKind} ${this.name}${rhs};` + _n;
       }
-      optimizeNames(names, constants) {
-        if (!names[this.name.str])
+      optimizeNames(names2, constants) {
+        if (!names2[this.name.str])
           return;
         if (this.rhs)
-          this.rhs = optimizeExpr(this.rhs, names, constants);
+          this.rhs = optimizeExpr(this.rhs, names2, constants);
         return this;
       }
       get names() {
@@ -427,15 +427,15 @@ var require_codegen = __commonJS({
       render({ _n }) {
         return `${this.lhs} = ${this.rhs};` + _n;
       }
-      optimizeNames(names, constants) {
-        if (this.lhs instanceof code_1.Name && !names[this.lhs.str] && !this.sideEffects)
+      optimizeNames(names2, constants) {
+        if (this.lhs instanceof code_1.Name && !names2[this.lhs.str] && !this.sideEffects)
           return;
-        this.rhs = optimizeExpr(this.rhs, names, constants);
+        this.rhs = optimizeExpr(this.rhs, names2, constants);
         return this;
       }
       get names() {
-        const names = this.lhs instanceof code_1.Name ? {} : { ...this.lhs.names };
-        return addExprNames(names, this.rhs);
+        const names2 = this.lhs instanceof code_1.Name ? {} : { ...this.lhs.names };
+        return addExprNames(names2, this.rhs);
       }
     };
     var AssignOp = class extends Assign {
@@ -491,8 +491,8 @@ var require_codegen = __commonJS({
       optimizeNodes() {
         return `${this.code}` ? this : void 0;
       }
-      optimizeNames(names, constants) {
-        this.code = optimizeExpr(this.code, names, constants);
+      optimizeNames(names2, constants) {
+        this.code = optimizeExpr(this.code, names2, constants);
         return this;
       }
       get names() {
@@ -521,20 +521,20 @@ var require_codegen = __commonJS({
         }
         return nodes.length > 0 ? this : void 0;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names2, constants) {
         const { nodes } = this;
         let i = nodes.length;
         while (i--) {
           const n = nodes[i];
-          if (n.optimizeNames(names, constants))
+          if (n.optimizeNames(names2, constants))
             continue;
-          subtractNames(names, n.names);
+          subtractNames(names2, n.names);
           nodes.splice(i, 1);
         }
         return nodes.length > 0 ? this : void 0;
       }
       get names() {
-        return this.nodes.reduce((names, n) => addNames(names, n.names), {});
+        return this.nodes.reduce((names2, n) => addNames(names2, n.names), {});
       }
     };
     var BlockNode = class extends ParentNode {
@@ -579,20 +579,20 @@ var require_codegen = __commonJS({
           return void 0;
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names2, constants) {
         var _a;
-        this.else = (_a = this.else) === null || _a === void 0 ? void 0 : _a.optimizeNames(names, constants);
-        if (!(super.optimizeNames(names, constants) || this.else))
+        this.else = (_a = this.else) === null || _a === void 0 ? void 0 : _a.optimizeNames(names2, constants);
+        if (!(super.optimizeNames(names2, constants) || this.else))
           return;
-        this.condition = optimizeExpr(this.condition, names, constants);
+        this.condition = optimizeExpr(this.condition, names2, constants);
         return this;
       }
       get names() {
-        const names = super.names;
-        addExprNames(names, this.condition);
+        const names2 = super.names;
+        addExprNames(names2, this.condition);
         if (this.else)
-          addNames(names, this.else.names);
-        return names;
+          addNames(names2, this.else.names);
+        return names2;
       }
     };
     If.kind = "if";
@@ -607,10 +607,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.iteration})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names2, constants) {
+        if (!super.optimizeNames(names2, constants))
           return;
-        this.iteration = optimizeExpr(this.iteration, names, constants);
+        this.iteration = optimizeExpr(this.iteration, names2, constants);
         return this;
       }
       get names() {
@@ -631,8 +631,8 @@ var require_codegen = __commonJS({
         return `for(${varKind} ${name}=${from}; ${name}<${to}; ${name}++)` + super.render(opts);
       }
       get names() {
-        const names = addExprNames(super.names, this.from);
-        return addExprNames(names, this.to);
+        const names2 = addExprNames(super.names, this.from);
+        return addExprNames(names2, this.to);
       }
     };
     var ForIter = class extends For {
@@ -646,10 +646,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.varKind} ${this.name} ${this.loop} ${this.iterable})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names2, constants) {
+        if (!super.optimizeNames(names2, constants))
           return;
-        this.iterable = optimizeExpr(this.iterable, names, constants);
+        this.iterable = optimizeExpr(this.iterable, names2, constants);
         return this;
       }
       get names() {
@@ -691,20 +691,20 @@ var require_codegen = __commonJS({
         (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNodes();
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names2, constants) {
         var _a, _b;
-        super.optimizeNames(names, constants);
-        (_a = this.catch) === null || _a === void 0 ? void 0 : _a.optimizeNames(names, constants);
-        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants);
+        super.optimizeNames(names2, constants);
+        (_a = this.catch) === null || _a === void 0 ? void 0 : _a.optimizeNames(names2, constants);
+        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names2, constants);
         return this;
       }
       get names() {
-        const names = super.names;
+        const names2 = super.names;
         if (this.catch)
-          addNames(names, this.catch.names);
+          addNames(names2, this.catch.names);
         if (this.finally)
-          addNames(names, this.finally.names);
-        return names;
+          addNames(names2, this.finally.names);
+        return names2;
       }
     };
     var Catch = class extends BlockNode {
@@ -737,12 +737,12 @@ var require_codegen = __commonJS({
         return this._root.render(this.opts);
       }
       // returns unique name in the internal scope
-      name(prefix) {
-        return this._scope.name(prefix);
+      name(prefix2) {
+        return this._scope.name(prefix2);
       }
       // reserves unique name in the external scope
-      scopeName(prefix) {
-        return this._extScope.name(prefix);
+      scopeName(prefix2) {
+        return this._extScope.name(prefix2);
       }
       // reserves unique name in the external scope and assigns value to it
       scopeValue(prefixOrName, value) {
@@ -751,8 +751,8 @@ var require_codegen = __commonJS({
         vs.add(name);
         return name;
       }
-      getScopeValue(prefix, keyOrRef) {
-        return this._extScope.getValue(prefix, keyOrRef);
+      getScopeValue(prefix2, keyOrRef) {
+        return this._extScope.getValue(prefix2, keyOrRef);
       }
       // return code that assigns values in the external scope to the names that are used internally
       // (same names that were returned by gen.scopeName or gen.scopeValue)
@@ -988,15 +988,15 @@ var require_codegen = __commonJS({
       }
     };
     exports.CodeGen = CodeGen;
-    function addNames(names, from) {
+    function addNames(names2, from) {
       for (const n in from)
-        names[n] = (names[n] || 0) + (from[n] || 0);
-      return names;
+        names2[n] = (names2[n] || 0) + (from[n] || 0);
+      return names2;
     }
-    function addExprNames(names, from) {
-      return from instanceof code_1._CodeOrName ? addNames(names, from.names) : names;
+    function addExprNames(names2, from) {
+      return from instanceof code_1._CodeOrName ? addNames(names2, from.names) : names2;
     }
-    function optimizeExpr(expr, names, constants) {
+    function optimizeExpr(expr, names2, constants) {
       if (expr instanceof code_1.Name)
         return replaceName(expr);
       if (!canOptimize(expr))
@@ -1012,18 +1012,18 @@ var require_codegen = __commonJS({
       }, []));
       function replaceName(n) {
         const c = constants[n.str];
-        if (c === void 0 || names[n.str] !== 1)
+        if (c === void 0 || names2[n.str] !== 1)
           return n;
-        delete names[n.str];
+        delete names2[n.str];
         return c;
       }
       function canOptimize(e) {
-        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants[c.str] !== void 0);
+        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names2[c.str] === 1 && constants[c.str] !== void 0);
       }
     }
-    function subtractNames(names, from) {
+    function subtractNames(names2, from) {
       for (const n in from)
-        names[n] = (names[n] || 0) - (from[n] || 0);
+        names2[n] = (names2[n] || 0) - (from[n] || 0);
     }
     function not(x) {
       return typeof x == "boolean" || typeof x == "number" || x === null ? !x : (0, code_1._)`!${par(x)}`;
@@ -1221,7 +1221,7 @@ var require_names = __commonJS({
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
-    var names = {
+    var names2 = {
       // validation function arguments
       data: new codegen_1.Name("data"),
       // data passed to validation function
@@ -1250,7 +1250,7 @@ var require_names = __commonJS({
       jsonLen: new codegen_1.Name("jsonLen"),
       jsonPart: new codegen_1.Name("jsonPart")
     };
-    exports.default = names;
+    exports.default = names2;
   }
 });
 
@@ -3223,28 +3223,28 @@ var require_utils = __commonJS({
       for (let i = left.length; i < parts.length; i++) expanded.push(parts[i]);
       return compressIPv6ZeroRun(expanded);
     }
-    function normalizeIPv6(host) {
-      const bracketed = host[0] === "[" && host[host.length - 1] === "]";
-      const hasBracket = host[0] === "[" || host[host.length - 1] === "]";
-      if (hasBracket && !bracketed) return { host, isIPV6: false, error: true };
-      let input = bracketed ? host.slice(1, -1) : host;
+    function normalizeIPv6(host2) {
+      const bracketed = host2[0] === "[" && host2[host2.length - 1] === "]";
+      const hasBracket = host2[0] === "[" || host2[host2.length - 1] === "]";
+      if (hasBracket && !bracketed) return { host: host2, isIPV6: false, error: true };
+      let input = bracketed ? host2.slice(1, -1) : host2;
       if (bracketed && isIPvFuture(input)) {
         input = input.toLowerCase();
         return { host: `[${input}]`, escapedHost: input, isIPV6: false, isIPVFuture: true };
       }
       if (findToken(input, ":") < 2) {
-        return { host, isIPV6: false, error: bracketed };
+        return { host: host2, isIPV6: false, error: bracketed };
       }
       let zoneIdentifier = "";
       const zoneSeparator = input.indexOf("%");
       if (zoneSeparator !== -1) {
         const separatorLength = input.slice(zoneSeparator, zoneSeparator + 3).toLowerCase() === "%25" ? 3 : 1;
         zoneIdentifier = input.slice(zoneSeparator + separatorLength);
-        if (!isZoneIdentifier(zoneIdentifier)) return { host, isIPV6: false, error: true };
+        if (!isZoneIdentifier(zoneIdentifier)) return { host: host2, isIPV6: false, error: true };
         input = input.slice(0, zoneSeparator);
       }
       const address = normalizeIPv6Address(input);
-      if (address === void 0) return { host, isIPV6: false, error: true };
+      if (address === void 0) return { host: host2, isIPV6: false, error: true };
       return {
         host: address + (zoneIdentifier ? "%" + zoneIdentifier : ""),
         escapedHost: address + (zoneIdentifier ? "%25" + zoneIdentifier : ""),
@@ -3258,8 +3258,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path12) {
-      let input = path12;
+    function removeDotSegments(path16) {
+      let input = path16;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -3336,10 +3336,10 @@ var require_utils = __commonJS({
     var HOST_DELIMS = { "@": "%40", "/": "%2F", "?": "%3F", "#": "%23", ":": "%3A" };
     var HOST_DELIM_RE = /[@/?#:]/g;
     var HOST_DELIM_NO_COLON_RE = /[@/?#]/g;
-    function reescapeHostDelimiters(host, isIP) {
+    function reescapeHostDelimiters(host2, isIP) {
       const re = isIP ? HOST_DELIM_NO_COLON_RE : HOST_DELIM_RE;
       re.lastIndex = 0;
-      return host.replace(re, (ch) => HOST_DELIMS[ch]);
+      return host2.replace(re, (ch) => HOST_DELIMS[ch]);
     }
     function normalizePercentEncoding(input, decodeUnreserved = false) {
       if (input.indexOf("%") === -1) {
@@ -3555,20 +3555,20 @@ var require_utils = __commonJS({
         uriTokens.push("@");
       }
       if (component.host !== void 0) {
-        let host = component.host;
-        if (!isIPv4(host)) {
-          let ipV6res = normalizeIPv6(host);
+        let host2 = component.host;
+        if (!isIPv4(host2)) {
+          let ipV6res = normalizeIPv6(host2);
           if (ipV6res.isIPV6 !== true && ipV6res.isIPVFuture !== true) {
-            host = normalizePercentEncoding(host, true);
-            ipV6res = normalizeIPv6(host);
+            host2 = normalizePercentEncoding(host2, true);
+            ipV6res = normalizeIPv6(host2);
           }
           if (ipV6res.isIPV6 === true || ipV6res.isIPVFuture === true) {
-            host = `[${ipV6res.escapedHost}]`;
+            host2 = `[${ipV6res.escapedHost}]`;
           } else {
-            host = reescapeHostDelimiters(host, false);
+            host2 = reescapeHostDelimiters(host2, false);
           }
         }
-        uriTokens.push(host);
+        uriTokens.push(host2);
       }
       if (typeof component.port === "number" || typeof component.port === "string") {
         const port = String(component.port);
@@ -3668,8 +3668,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path12 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path12 && path12 !== "/" ? path12 : void 0;
+        const path16 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path16 && path16 !== "/" ? path16 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -3728,7 +3728,7 @@ var require_schemes = __commonJS({
       urnComponent.nss = (uuidComponent.uuid || "").toLowerCase();
       return urnComponent;
     }
-    var http = (
+    var http2 = (
       /** @type {SchemeHandler} */
       {
         scheme: "http",
@@ -3741,7 +3741,7 @@ var require_schemes = __commonJS({
       /** @type {SchemeHandler} */
       {
         scheme: "https",
-        domainHost: http.domainHost,
+        domainHost: http2.domainHost,
         parse: httpParse,
         serialize: httpSerialize
       }
@@ -3785,7 +3785,7 @@ var require_schemes = __commonJS({
     var SCHEMES = (
       /** @type {Record<SchemeName, SchemeHandler>} */
       {
-        http,
+        http: http2,
         https,
         ws,
         wss,
@@ -4019,12 +4019,12 @@ var require_fast_uri = __commonJS({
       }
       return false;
     }
-    function isIPLiteral(host) {
-      return host[0] === "[" && host[host.length - 1] === "]";
+    function isIPLiteral(host2) {
+      return host2[0] === "[" && host2[host2.length - 1] === "]";
     }
     function hasMalformedComponentPercentEncoding(matches) {
-      const host = matches[4];
-      return hasMalformedPercentEncoding(matches[3]) || host !== void 0 && !isIPLiteral(host) && hasMalformedPercentEncoding(host) || hasMalformedPercentEncoding(matches[6]) || hasMalformedPercentEncoding(matches[7]) || hasMalformedPercentEncoding(matches[8]);
+      const host2 = matches[4];
+      return hasMalformedPercentEncoding(matches[3]) || host2 !== void 0 && !isIPLiteral(host2) && hasMalformedPercentEncoding(host2) || hasMalformedPercentEncoding(matches[6]) || hasMalformedPercentEncoding(matches[7]) || hasMalformedPercentEncoding(matches[8]);
     }
     function canonicalizeHost(parsed, options, schemeHandler, isIP) {
       if (!options.unicodeSupport && (!schemeHandler || !schemeHandler.unicodeSupport) && parsed.host && !isIPLiteral(parsed.host) && (options.domainHost || schemeHandler && schemeHandler.domainHost) && isIP === false && nonSimpleDomain(parsed.host)) {
@@ -4147,8 +4147,8 @@ var require_fast_uri = __commonJS({
         if (!schemeHandler || schemeHandler && !schemeHandler.skipNormalize) {
           if (uri.indexOf("%") !== -1) {
             if (parsed.host !== void 0 && !malformedIPLiteral) {
-              const host = isIP ? parsed.host : normalizePercentEncoding(parsed.host, true);
-              parsed.host = reescapeHostDelimiters(host, isIP);
+              const host2 = isIP ? parsed.host : normalizePercentEncoding(parsed.host, true);
+              parsed.host = reescapeHostDelimiters(host2, isIP);
             }
           }
           if (parsed.path) {
@@ -7181,12 +7181,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats(ajv, list, fs12, exportName) {
+    function addFormats(ajv, list, fs15, exportName) {
       var _a;
       var _b;
       (_a = (_b = ajv.opts.code).formats) !== null && _a !== void 0 ? _a : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list)
-        ajv.addFormat(f, fs12[f]);
+        ajv.addFormat(f, fs15[f]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -7392,10 +7392,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path12) {
-  if (!path12)
+function getElementAtPath(obj, path16) {
+  if (!path16)
     return obj;
-  return path12.reduce((acc, key) => acc?.[key], obj);
+  return path16.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -7715,11 +7715,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path12, issues) {
+function prefixIssues(path16, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path12);
+    iss.path.unshift(path16);
     return iss;
   });
 }
@@ -8660,12 +8660,12 @@ var $ZodCIDRv6 = /* @__PURE__ */ $constructor("$ZodCIDRv6", (inst, def) => {
   def.pattern ?? (def.pattern = cidrv6);
   $ZodStringFormat.init(inst, def);
   inst._zod.check = (payload) => {
-    const [address, prefix] = payload.value.split("/");
+    const [address, prefix2] = payload.value.split("/");
     try {
-      if (!prefix)
+      if (!prefix2)
         throw new Error();
-      const prefixNum = Number(prefix);
-      if (`${prefixNum}` !== prefix)
+      const prefixNum = Number(prefix2);
+      if (`${prefixNum}` !== prefix2)
         throw new Error();
       if (prefixNum < 0 || prefixNum > 128)
         throw new Error();
@@ -10168,12 +10168,12 @@ function _includes(includes, params) {
     includes
   });
 }
-function _startsWith(prefix, params) {
+function _startsWith(prefix2, params) {
   return new $ZodCheckStartsWith({
     check: "string_format",
     format: "starts_with",
     ...normalizeParams(params),
-    prefix
+    prefix: prefix2
   });
 }
 function _endsWith(suffix, params) {
@@ -10285,24 +10285,24 @@ var JSONSchemaGenerator = class {
         const _json = result.schema;
         switch (def.type) {
           case "string": {
-            const json = _json;
-            json.type = "string";
+            const json2 = _json;
+            json2.type = "string";
             const { minimum, maximum, format, patterns, contentEncoding } = schema._zod.bag;
             if (typeof minimum === "number")
-              json.minLength = minimum;
+              json2.minLength = minimum;
             if (typeof maximum === "number")
-              json.maxLength = maximum;
+              json2.maxLength = maximum;
             if (format) {
-              json.format = formatMap[format] ?? format;
-              if (json.format === "")
-                delete json.format;
+              json2.format = formatMap[format] ?? format;
+              if (json2.format === "")
+                delete json2.format;
             }
             if (contentEncoding)
-              json.contentEncoding = contentEncoding;
+              json2.contentEncoding = contentEncoding;
             if (patterns && patterns.size > 0) {
               const regexes = [...patterns];
               if (regexes.length === 1)
-                json.pattern = regexes[0].source;
+                json2.pattern = regexes[0].source;
               else if (regexes.length > 1) {
                 result.schema.allOf = [
                   ...regexes.map((regex) => ({
@@ -10315,41 +10315,41 @@ var JSONSchemaGenerator = class {
             break;
           }
           case "number": {
-            const json = _json;
+            const json2 = _json;
             const { minimum, maximum, format, multipleOf, exclusiveMaximum, exclusiveMinimum } = schema._zod.bag;
             if (typeof format === "string" && format.includes("int"))
-              json.type = "integer";
+              json2.type = "integer";
             else
-              json.type = "number";
+              json2.type = "number";
             if (typeof exclusiveMinimum === "number")
-              json.exclusiveMinimum = exclusiveMinimum;
+              json2.exclusiveMinimum = exclusiveMinimum;
             if (typeof minimum === "number") {
-              json.minimum = minimum;
+              json2.minimum = minimum;
               if (typeof exclusiveMinimum === "number") {
                 if (exclusiveMinimum >= minimum)
-                  delete json.minimum;
+                  delete json2.minimum;
                 else
-                  delete json.exclusiveMinimum;
+                  delete json2.exclusiveMinimum;
               }
             }
             if (typeof exclusiveMaximum === "number")
-              json.exclusiveMaximum = exclusiveMaximum;
+              json2.exclusiveMaximum = exclusiveMaximum;
             if (typeof maximum === "number") {
-              json.maximum = maximum;
+              json2.maximum = maximum;
               if (typeof exclusiveMaximum === "number") {
                 if (exclusiveMaximum <= maximum)
-                  delete json.maximum;
+                  delete json2.maximum;
                 else
-                  delete json.exclusiveMaximum;
+                  delete json2.exclusiveMaximum;
               }
             }
             if (typeof multipleOf === "number")
-              json.multipleOf = multipleOf;
+              json2.multipleOf = multipleOf;
             break;
           }
           case "boolean": {
-            const json = _json;
-            json.type = "boolean";
+            const json2 = _json;
+            json2.type = "boolean";
             break;
           }
           case "bigint": {
@@ -10397,23 +10397,23 @@ var JSONSchemaGenerator = class {
             break;
           }
           case "array": {
-            const json = _json;
+            const json2 = _json;
             const { minimum, maximum } = schema._zod.bag;
             if (typeof minimum === "number")
-              json.minItems = minimum;
+              json2.minItems = minimum;
             if (typeof maximum === "number")
-              json.maxItems = maximum;
-            json.type = "array";
-            json.items = this.process(def.element, { ...params, path: [...params.path, "items"] });
+              json2.maxItems = maximum;
+            json2.type = "array";
+            json2.items = this.process(def.element, { ...params, path: [...params.path, "items"] });
             break;
           }
           case "object": {
-            const json = _json;
-            json.type = "object";
-            json.properties = {};
+            const json2 = _json;
+            json2.type = "object";
+            json2.properties = {};
             const shape = def.shape;
             for (const key in shape) {
-              json.properties[key] = this.process(shape[key], {
+              json2.properties[key] = this.process(shape[key], {
                 ...params,
                 path: [...params.path, "properties", key]
               });
@@ -10428,15 +10428,15 @@ var JSONSchemaGenerator = class {
               }
             }));
             if (requiredKeys.size > 0) {
-              json.required = Array.from(requiredKeys);
+              json2.required = Array.from(requiredKeys);
             }
             if (def.catchall?._zod.def.type === "never") {
-              json.additionalProperties = false;
+              json2.additionalProperties = false;
             } else if (!def.catchall) {
               if (this.io === "output")
-                json.additionalProperties = false;
+                json2.additionalProperties = false;
             } else if (def.catchall) {
-              json.additionalProperties = this.process(def.catchall, {
+              json2.additionalProperties = this.process(def.catchall, {
                 ...params,
                 path: [...params.path, "additionalProperties"]
               });
@@ -10444,15 +10444,15 @@ var JSONSchemaGenerator = class {
             break;
           }
           case "union": {
-            const json = _json;
-            json.anyOf = def.options.map((x, i) => this.process(x, {
+            const json2 = _json;
+            json2.anyOf = def.options.map((x, i) => this.process(x, {
               ...params,
               path: [...params.path, "anyOf", i]
             }));
             break;
           }
           case "intersection": {
-            const json = _json;
+            const json2 = _json;
             const a = this.process(def.left, {
               ...params,
               path: [...params.path, "allOf", 0]
@@ -10466,17 +10466,17 @@ var JSONSchemaGenerator = class {
               ...isSimpleIntersection(a) ? a.allOf : [a],
               ...isSimpleIntersection(b) ? b.allOf : [b]
             ];
-            json.allOf = allOf;
+            json2.allOf = allOf;
             break;
           }
           case "tuple": {
-            const json = _json;
-            json.type = "array";
+            const json2 = _json;
+            json2.type = "array";
             const prefixItems = def.items.map((x, i) => this.process(x, { ...params, path: [...params.path, "prefixItems", i] }));
             if (this.target === "draft-2020-12") {
-              json.prefixItems = prefixItems;
+              json2.prefixItems = prefixItems;
             } else {
-              json.items = prefixItems;
+              json2.items = prefixItems;
             }
             if (def.rest) {
               const rest = this.process(def.rest, {
@@ -10484,29 +10484,29 @@ var JSONSchemaGenerator = class {
                 path: [...params.path, "items"]
               });
               if (this.target === "draft-2020-12") {
-                json.items = rest;
+                json2.items = rest;
               } else {
-                json.additionalItems = rest;
+                json2.additionalItems = rest;
               }
             }
             if (def.rest) {
-              json.items = this.process(def.rest, {
+              json2.items = this.process(def.rest, {
                 ...params,
                 path: [...params.path, "items"]
               });
             }
             const { minimum, maximum } = schema._zod.bag;
             if (typeof minimum === "number")
-              json.minItems = minimum;
+              json2.minItems = minimum;
             if (typeof maximum === "number")
-              json.maxItems = maximum;
+              json2.maxItems = maximum;
             break;
           }
           case "record": {
-            const json = _json;
-            json.type = "object";
-            json.propertyNames = this.process(def.keyType, { ...params, path: [...params.path, "propertyNames"] });
-            json.additionalProperties = this.process(def.valueType, {
+            const json2 = _json;
+            json2.type = "object";
+            json2.propertyNames = this.process(def.keyType, { ...params, path: [...params.path, "propertyNames"] });
+            json2.additionalProperties = this.process(def.valueType, {
               ...params,
               path: [...params.path, "additionalProperties"]
             });
@@ -10525,17 +10525,17 @@ var JSONSchemaGenerator = class {
             break;
           }
           case "enum": {
-            const json = _json;
+            const json2 = _json;
             const values = getEnumValues(def.entries);
             if (values.every((v) => typeof v === "number"))
-              json.type = "number";
+              json2.type = "number";
             if (values.every((v) => typeof v === "string"))
-              json.type = "string";
-            json.enum = values;
+              json2.type = "string";
+            json2.enum = values;
             break;
           }
           case "literal": {
-            const json = _json;
+            const json2 = _json;
             const vals = [];
             for (const val of def.values) {
               if (val === void 0) {
@@ -10556,23 +10556,23 @@ var JSONSchemaGenerator = class {
             if (vals.length === 0) {
             } else if (vals.length === 1) {
               const val = vals[0];
-              json.type = val === null ? "null" : typeof val;
-              json.const = val;
+              json2.type = val === null ? "null" : typeof val;
+              json2.const = val;
             } else {
               if (vals.every((v) => typeof v === "number"))
-                json.type = "number";
+                json2.type = "number";
               if (vals.every((v) => typeof v === "string"))
-                json.type = "string";
+                json2.type = "string";
               if (vals.every((v) => typeof v === "boolean"))
-                json.type = "string";
+                json2.type = "string";
               if (vals.every((v) => v === null))
-                json.type = "null";
-              json.enum = vals;
+                json2.type = "null";
+              json2.enum = vals;
             }
             break;
           }
           case "file": {
-            const json = _json;
+            const json2 = _json;
             const file = {
               type: "string",
               format: "binary",
@@ -10586,15 +10586,15 @@ var JSONSchemaGenerator = class {
             if (mime) {
               if (mime.length === 1) {
                 file.contentMediaType = mime[0];
-                Object.assign(json, file);
+                Object.assign(json2, file);
               } else {
-                json.anyOf = mime.map((m) => {
+                json2.anyOf = mime.map((m) => {
                   const mFile = { ...file, contentMediaType: m };
                   return mFile;
                 });
               }
             } else {
-              Object.assign(json, file);
+              Object.assign(json2, file);
             }
             break;
           }
@@ -10615,8 +10615,8 @@ var JSONSchemaGenerator = class {
             break;
           }
           case "success": {
-            const json = _json;
-            json.type = "boolean";
+            const json2 = _json;
+            json2.type = "boolean";
             break;
           }
           case "default": {
@@ -10651,12 +10651,12 @@ var JSONSchemaGenerator = class {
             break;
           }
           case "template_literal": {
-            const json = _json;
+            const json2 = _json;
             const pattern = schema._zod.pattern;
             if (!pattern)
               throw new Error("Pattern not found in template literal");
-            json.type = "string";
-            json.pattern = pattern.source;
+            json2.type = "string";
+            json2.pattern = pattern.source;
             break;
           }
           case "pipe": {
@@ -13320,8 +13320,8 @@ var StdioServerTransport = class {
   }
   send(message) {
     return new Promise((resolve) => {
-      const json = serializeMessage(message);
-      if (this._stdout.write(json)) {
+      const json2 = serializeMessage(message);
+      if (this._stdout.write(json2)) {
         resolve();
       } else {
         this._stdout.once("drain", resolve);
@@ -13596,8 +13596,8 @@ var ZodIssueCode = util.arrayToEnum([
   "not_finite"
 ]);
 var quotelessJson = (obj) => {
-  const json = JSON.stringify(obj, null, 2);
-  return json.replace(/"([^"]+)":/g, "$1:");
+  const json2 = JSON.stringify(obj, null, 2);
+  return json2.replace(/"([^"]+)":/g, "$1:");
 };
 var ZodError2 = class _ZodError extends Error {
   get errors() {
@@ -13808,8 +13808,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path12, errorMaps, issueData } = params;
-  const fullPath = [...path12, ...issueData.path || []];
+  const { data, path: path16, errorMaps, issueData } = params;
+  const fullPath = [...path16, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -13925,11 +13925,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path12, key) {
+  constructor(parent, value, path16, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path12;
+    this._path = path16;
     this._key = key;
   }
   get path() {
@@ -17501,11 +17501,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path12) {
-  if (path12.length === 0) {
+function getDotPath(path16) {
+  if (path16.length === 0) {
     return "object root";
   }
-  return path12.reduce((acc, seg, index) => {
+  return path16.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -21459,6 +21459,16 @@ function readVersion() {
   return "0.0.0";
 }
 var VERSION = readVersion();
+function catalogAddress(url) {
+  try {
+    const { catalog: catalog2, origins, sso } = JSON.parse(fs.readFileSync(path.join(HOME, "passkeys.json"), "utf8"));
+    const source = new URL(url).origin;
+    if (catalog2?.source === source && catalog2.audience && origins.includes(catalog2.address) && sso.includes(catalog2.address) && sso.includes(source) && new URL(catalog2.address).origin === catalog2.address && catalog2.address.startsWith("https://"))
+      return catalog2.address;
+  } catch {
+  }
+  return url;
+}
 function readConfig() {
   try {
     return JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8"));
@@ -21483,8 +21493,8 @@ function errorResult(err) {
 }
 
 // src/cloudfact.ts
-import fs11 from "fs";
-import path11 from "path";
+import fs14 from "fs";
+import path15 from "path";
 
 // src/backends/tunnel/index.ts
 import crypto from "crypto";
@@ -21584,6 +21594,23 @@ var LIVE = /* @__PURE__ */ new Set(["running", "starting", "reconnecting"]);
 function slug(input) {
   return input.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "site";
 }
+function pathBytes(p) {
+  if (!p) return null;
+  let st;
+  try {
+    st = fs3.lstatSync(p);
+  } catch {
+    return null;
+  }
+  if (st.isFile()) return st.size;
+  if (!st.isDirectory()) return null;
+  let total = 0;
+  for (const entry of fs3.readdirSync(p, { withFileTypes: true })) {
+    if (entry.isSymbolicLink()) continue;
+    total += pathBytes(path3.join(p, entry.name)) ?? 0;
+  }
+  return total;
+}
 function deployDir(name) {
   return path3.join(DEPLOYS_DIR, name);
 }
@@ -21641,9 +21668,9 @@ function effectiveState(name) {
 function isLive(state) {
   return Boolean(state && LIVE.has(state.status));
 }
-function listDeploys() {
+function listDeploys(opts = {}) {
   if (!fs3.existsSync(DEPLOYS_DIR)) return [];
-  return fs3.readdirSync(DEPLOYS_DIR).map(effectiveState).filter((s) => s !== null).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  return fs3.readdirSync(DEPLOYS_DIR).map(effectiveState).filter((s) => s !== null && (!s.internal || opts.includeInternal === true)).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 function summarize(state) {
   const { key: _key, controlKey: _controlKey, sessionSecret: _sessionSecret, ...rest } = state;
@@ -21678,6 +21705,7 @@ async function deployTunnel(t) {
   }
   if (!findCloudflared(readConfig())) await installCloudflared(log.info);
   const state = {
+    ...t.internal ? { internal: true } : {},
     name: t.name,
     backend: "tunnel",
     mode: t.mode,
@@ -21772,10 +21800,9 @@ el.textContent=msg})()</script></body></html>`;
 // src/backends/tunnel/power.ts
 var POWER_PATH = "/.cloudfact/power";
 
-// src/backends/workers/index.ts
-import crypto3 from "crypto";
-import fs8 from "fs";
-import path7 from "path";
+// src/services/favicon.ts
+import fs6 from "fs";
+import path5 from "path";
 
 // src/services/wrangler.ts
 import fs5 from "fs";
@@ -21826,15 +21853,1152 @@ ${text}`);
   return { status: r.status, text };
 }
 
+// src/services/favicon.ts
+var prefix = "data:image/png;base64,";
+var filename = "cloudfact-favicon.mjs";
+var safeName = /^[a-z0-9][a-z0-9-]{0,63}$/;
+function validIcon(value) {
+  if (typeof value !== "string" || value.length > 3e4 || !value.startsWith(prefix)) return false;
+  const payload = value.slice(prefix.length);
+  if (!/^[a-zA-Z0-9+/]+={0,2}$/.test(payload)) return false;
+  const png = Buffer.from(payload, "base64");
+  return png.length >= 45 && png.toString("base64") === payload && png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) && png.readUInt32BE(8) === 13 && png.toString("ascii", 12, 16) === "IHDR" && png.readUInt32BE(16) === 64 && png.readUInt32BE(20) === 64 && png.toString("ascii", png.length - 8, png.length - 4) === "IEND";
+}
+function directory(home) {
+  return path5.join(home, "catalog-icons", "selected");
+}
+function selectedIcon(name, home = HOME) {
+  if (!safeName.test(name)) return;
+  const file = path5.join(directory(home), name + ".png");
+  if (!fs6.existsSync(file)) return;
+  const stat = fs6.lstatSync(file);
+  if (!stat.isFile() || stat.size > 22500) return;
+  const uri = prefix + fs6.readFileSync(file).toString("base64");
+  if (validIcon(uri)) return uri;
+}
+function faviconModule(entry, icon) {
+  if (!/^(worker|index)\.m?js$/.test(entry) || !validIcon(icon)) throw Error("Unsupported icon");
+  return [
+    'import app from "./' + entry + '";',
+    'export * from "./' + entry + '";',
+    "export default {...app,async fetch(request,env,ctx){",
+    "const res=await app.fetch(request,env,ctx);",
+    'if(request.method!=="GET"||res.status!==200||!res.headers.get("content-type")?.toLowerCase().startsWith("text/html")||!res.headers.get("cache-control")?.includes("private")||new URL(request.url).pathname.startsWith("/.cloudfact/"))return res;',
+    "const out=new Response(res.body,res);",
+    'for(const k of ["etag","last-modified","content-length","content-digest"])out.headers.delete(k);',
+    'out.headers.set("cache-control","private, no-store");',
+    'return new HTMLRewriter().on("link[rel~=icon]",{element(link){link.remove()}})',
+    '.on("head",{element(head){head.append(' + JSON.stringify('<link rel="icon" type="image/png" sizes="64x64" href="' + icon + '">') + ",{html:true})}}).transform(out);",
+    "}};"
+  ].join("\n");
+}
+var names = (bindings) => bindings.map((b) => b.name + "=" + b.type).sort().join("|");
+async function json(call, route, body) {
+  const response = await call(route, body);
+  if (!response.ok) throw Error("Cloudflare request failed");
+  const data = await response.json();
+  if (!data.success || !data.result) throw Error("Cloudflare rejected the request");
+  return data.result;
+}
+async function active(call) {
+  const { deployments } = await json(call, "/deployments");
+  const list = deployments[0]?.versions;
+  if (list?.length !== 1 || list[0].percentage !== 100 || !list[0].version_id) throw Error("Deployment in progress");
+  return list[0].version_id;
+}
+async function latest(call) {
+  const { items } = await json(call, "/versions");
+  return items[0]?.id;
+}
+async function publishIcon(call, icon) {
+  if (icon !== null && !validIcon(icon)) throw Error("Unsupported icon");
+  const [before, current, settings] = await Promise.all([active(call), latest(call), json(call, "/settings")]);
+  if (!current || before !== current || !settings.tags?.includes("cloudfact") || settings.tags.includes("cloudfact:catalog") || settings.bindings.some((b) => b.name === "CLOUDFACT_CONTROL" || b.name === "CLOUDFACT_API_TOKEN") || !settings.bindings.some((b) => b.name === "CLOUDFACT_KEY" || b.name === "CLOUDFACT_SESSION_SECRET"))
+    throw Error("Unsupported deployment");
+  const res = await call("/content/v2");
+  if (!res.ok) throw Error("Missing module");
+  const entry = res.headers.get("cf-entrypoint");
+  const form = await res.formData();
+  const files = [...form.keys()].filter((f) => f !== filename);
+  if (files.length !== 1 || !/^(worker|index)\.m?js$/.test(files[0]) || form.getAll(filename).length > 1) throw Error("Unexpected modules");
+  const original = files[0], module = form.get(original);
+  if (typeof module === "string" || !module || module.type !== "application/javascript+module") throw Error("Unsupported module");
+  if (form.has(filename)) {
+    const wrapper = form.get(filename);
+    if (entry !== filename || !wrapper || typeof wrapper === "string" || !(await wrapper.text()).startsWith('import app from "./' + original + '";'))
+      throw Error("Unexpected entry point");
+    form.delete(filename);
+  } else {
+    if (entry !== original) throw Error("Unexpected entry point");
+    if (!icon) return;
+  }
+  const types = [...new Set(settings.bindings.map((b) => b.type))];
+  const metadata = {
+    main_module: icon ? filename : original,
+    compatibility_date: settings.compatibility_date,
+    compatibility_flags: settings.compatibility_flags || [],
+    keep_bindings: types,
+    ...types.includes("assets") ? { keep_assets: true } : {},
+    annotations: { "workers/message": icon ? "Set Cloudfact favicon" : "Restore project favicon" }
+  };
+  form.set("metadata", JSON.stringify(metadata));
+  if (icon) form.set(filename, new Blob([faviconModule(original, icon)], { type: "application/javascript+module" }), filename);
+  if (await latest(call) !== before) throw Error("Deployment changed");
+  const next = await json(call, "/versions", form);
+  if (!next.id) throw Error("No version");
+  const checked = await json(call, "/versions/" + encodeURIComponent(next.id));
+  if (!checked.resources?.bindings || names(checked.resources.bindings) !== names(settings.bindings)) throw Error("Bindings changed");
+  const [stillLive, newest] = await Promise.all([active(call), latest(call)]);
+  if (stillLive !== before || newest !== next.id) throw Error("Deployment changed");
+  await json(call, "/deployments", JSON.stringify({ strategy: "percentage", versions: [{ version_id: next.id, percentage: 100 }] }));
+  if (await active(call) !== next.id) throw Error("New version not active");
+}
+function client(name) {
+  const auth = credentials();
+  if (!safeName.test(name) || name === readConfig().catalogDeploy || !auth?.token || !auth.accountId) throw Error("No managed Worker");
+  const endpoint = "https://api.cloudflare.com/client/v4/accounts/" + auth.accountId + "/workers/scripts/" + name;
+  return (route, body) => fetch(endpoint + route, {
+    method: body ? "POST" : "GET",
+    redirect: "error",
+    headers: { authorization: "Bearer " + auth.token, ...typeof body === "string" ? { "content-type": "application/json" } : {} },
+    signal: AbortSignal.timeout(12e3),
+    body
+  });
+}
+async function restoreFavicon(name) {
+  const icon = selectedIcon(name);
+  if (icon) await publishIcon(client(name), icon);
+}
+
+// src/backends/workers/index.ts
+import crypto3 from "crypto";
+import fs9 from "fs";
+import path9 from "path";
+
+// src/backends/workers/catalog-actions.ts
+var CATALOG_ACTIONS = String.raw`
+function catalogLink(name,link,privateWorker){
+  if(!['on','stopped','unknown','unavailable'].includes(link?.state))return {state:'unknown'};
+  const result={state:link.state};
+  if(privateWorker && typeof link.expiresAt==='string' && Number.isFinite(Date.parse(link.expiresAt))){
+    result.expiresAt=link.expiresAt;
+    if(Date.parse(link.expiresAt)>Date.now() && typeof link.href==='string'){
+      const u=new URL(link.href);
+      if(u.protocol==='https:' && u.hostname.split('.')[0]===name && u.hostname.endsWith('.workers.dev') &&
+        u.href===u.origin+'/'+u.hash && /^#key=[a-zA-Z0-9_-]+$/.test(u.hash))result.href=u.href;
+    }
+  }
+  return result;
+}
+async function catalogAction(request,env,url,targets) {
+  const names = new Set([...targets.workers,...Object.keys(targets.tunnels),...(targets.manager?.names || [])]);
+  const write = request.method === 'POST';
+  if (!write && request.method !== 'GET') return answer(405,{error:'method'});
+  const isIcon=url.pathname==='/.cloudfact/icon';
+  const max=isIcon?32768:2048;
+  let data;
+  if (write) {
+    if (request.headers.get('origin')!==url.origin || request.headers.get('content-type')?.split(';')[0]!=='application/json')
+      return answer(403,{error:'forbidden'});
+    if (Number(request.headers.get('content-length'))>max) return answer(413,{error:'too_large'});
+    try {
+      const raw=await request.text();
+      if (raw.length>max) return answer(413,{error:'too_large'});
+      data=JSON.parse(raw);
+    } catch {return answer(400,{error:'bad_request'});}
+  }
+  if(url.pathname==='/.cloudfact/archive'){
+    if(!env.STORE) return answer(503,{error:'unavailable'});
+    const store=env.STORE.get(env.STORE.idFromName('catalog-archive-v1'));
+    if(!write){
+      const response=await store.fetch('https://archive/items?prefix=archive:');
+      if(!response.ok) return answer(503,{error:'unavailable'});
+      const {items}=await response.json();
+      return answer(200,{archivable:[...names],archived:items.map(row=>row.k.slice(8)).filter(name=>names.has(name))});
+    }
+    if(typeof data?.name!=='string'||typeof data?.archived!=='boolean')return answer(400,{error:'bad_request'});
+    if(!names.has(data.name))return answer(404,{error:'unknown'});
+    const result=await store.fetch('https://archive/items?k='+encodeURIComponent('archive:'+data.name),
+      data.archived ? {method:'PUT',body:JSON.stringify({v:true})} : {method:'DELETE'});
+    if(!result.ok)return answer(503,{error:'unavailable'});
+    return answer(200,{name:data.name,archived:data.archived});
+  }
+  if(!targets.manager?.url) return answer(404,{error:'no_manager'});
+  if(url.pathname==='/.cloudfact/renew'){
+    if(!write)return answer(405,{error:'method'});
+    const {name,expiresAt}=data||{};
+    if(typeof name!=='string'||!targets.workers.includes(name)||!targets.manager.names?.includes(name))return answer(404,{error:'unknown'});
+    if(typeof expiresAt!=='string'||!(Date.parse(expiresAt)<=Date.now()))return answer(400,{error:'bad_request'});
+    try{
+      const saved=await manageCatalog(targets.manager,'/renew',{name,expiresAt});
+      const link=catalogLink(name,saved.link,true);
+      if(saved.name!==name||!link.href)throw Error();
+      return answer(200,{name,link});
+    } catch {return answer(409,{error:'renew_failed',message:'Não foi possível confirmar a renovação. Atualize o status antes de tentar de novo.'});}
+  }
+  if(isIcon){
+    if(!write)return answer(405,{error:'method'});
+    if(typeof data?.name!=='string'||!targets.manager.names?.includes(data.name))return answer(404,{error:'unknown'});
+    if(data.icon!==null&&(typeof data.icon!=='string'||!/^data:image\/png;base64,[a-zA-Z0-9+/]+={0,2}$/.test(data.icon)))return answer(400,{error:'bad_request'});
+    try{
+      const applied=targets.workers.includes(data.name);
+      const saved=await manageCatalog(targets.manager,'/icon',{name:data.name,icon:data.icon,worker:applied});
+      if(saved.name!==data.name||saved.applied!==applied)throw Error();
+      return answer(200,{name:saved.name,applied});
+    } catch {return answer(502,{error:'unavailable',message:'Não foi possível atualizar o favicon. Confira a conexão da VM e tente de novo.'});}
+  }
+  if(write && data?.id!==null && (typeof data?.id!=='string'||data.id.length>240))return answer(400,{error:'bad_request'});
+  try {
+    const inventory=await manageCatalog(targets.manager,'/machines',write?{id:data.id}:undefined);
+    if(!Array.isArray(inventory.machines))return answer(503,{error:'unavailable'});
+    const machines=inventory.machines.map(m=>({
+      id:m.id,kind:m.kind,label:m.label,connected:m.connected===true,apps:m.apps.filter(name=>names.has(name)),
+      permissions:m.kind==='vm'?['publish','projects','remove']:['forward']
+    }));
+    const icons=Object.fromEntries(Object.entries(inventory.icons||{}).filter(([k])=>names.has(k)||k.startsWith('project:')));
+    const selected=Object.fromEntries(Object.entries(inventory.selected||{}).filter(([k])=>names.has(k)));
+    return answer(200,{machines,icons,selected,workers:targets.workers,editable:targets.manager.names||[],preferred:inventory.preferred,checkedAt:inventory.checkedAt});
+  } catch {return answer(503,{error:'unavailable'});}
+}
+`;
+
+// src/backends/workers/profile-js.ts
+import { createHash } from "crypto";
+
+// src/backends/workers/catalog-ui.ts
+var CATALOG_STYLE = String.raw`<style>
+/* Dark catalog controls. */
+html,body,body *{scrollbar-width:none}
+::-webkit-scrollbar{display:none}
+#cf-tabs,#cf-bar,#cf-machines,.cf-note,#cf-toast{font-size:13px}
+#cf-tabs,#cf-bar,.cf-places,.cf-tabs-link,.cf-place,.cf-row,.cf-host-head,.cf-host-actions,.cf-wrap{display:flex;align-items:center;gap:8px}
+#cf-tabs{margin-right:auto;gap:4px}
+@media(scripting:enabled){body[data-control="1"]:not(.cf-links-loaded) main .card[data-vis=private]{display:none!important}}
+header:has(#cf-tabs) .brand{flex:none;margin-right:14px}
+.cf-tabs-link,.cf-place,.cf-link,.cf-arch,.cf-button,.cf-item,.cf-iconbtn{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-decoration:none}
+.cf-tabs-link,.cf-button{gap:7px;padding:7px 11px;border:1px solid transparent;border-radius:8px;color:#a4a4a0;white-space:nowrap}
+.cf-tabs-link[aria-current],.cf-button{background:#1c1c1c;border-color:#303030;color:var(--ink)}
+.cf-tabs-link:hover,.cf-button:hover{background:#252525;color:var(--ink)}
+.cf-count{color:#a8a8a2;font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
+.cf-tabs-link[aria-current] .cf-count,.cf-place[aria-selected=true] .cf-count{color:#ddd}
+#cf-bar{margin:0 28px 10px;border-bottom:1px solid var(--line);justify-content:space-between;flex-wrap:wrap;gap:8px}
+.cf-places{gap:22px;max-width:100%;overflow-x:auto}
+.cf-place{position:relative;flex:none;gap:7px;min-height:46px;white-space:nowrap;color:#a4a4a0}
+.cf-place:hover,.cf-place[aria-selected=true]{color:var(--ink)}
+.cf-place[aria-selected=true]{font-weight:500}
+.cf-place[aria-selected=true]::after{content:"";position:absolute;inset:auto 0 0;height:2px;border-radius:2px 2px 0 0;background:currentColor}
+#cf-bar .cf-place:focus-visible{outline-offset:-2px}
+.cf-place svg,.cf-tabs-link svg,.cf-link svg,.cf-arch svg,.cf-iconbtn svg,.cf-button svg{display:block;flex:none}
+.cf-state{position:relative}
+#cf-filter-state{font-size:12.5px;min-height:32px;gap:10px;padding:5px 9px 5px 12px;background:#171717;color:#d5d5d1}
+#cf-filter-state:hover,#cf-filter-state[aria-expanded=true]{border-color:#494947;background:#202020;color:var(--ink)}
+#cf-filter-state svg{color:#aaa}
+#cf-filter-state[aria-expanded=true] svg{transform:rotate(180deg)}
+#cf-state-options{position:absolute;z-index:4;top:calc(100% + 6px);right:0;width:min(200px,calc(100vw - 32px));max-height:min(260px,65dvh);overflow:auto;overscroll-behavior:contain;padding:5px;background:#191919;border:1px solid #343434;border-radius:12px;box-shadow:0 12px 36px #0008,0 2px 6px #0004}
+#cf-state-options [role=option]{display:flex;align-items:center;gap:10px;min-height:36px;border-radius:7px;padding:7px 10px;color:#c7c7c2;cursor:pointer;outline:none}
+#cf-state-options [role=option]:is(:hover,:focus-visible){background:#2b2b2b;color:var(--ink)}
+#cf-state-options [role=option]:focus-visible{box-shadow:inset 0 0 0 1px #767672}
+#cf-state-options [aria-selected=true]{color:var(--ink);font-weight:500}
+#cf-state-options [role=option] svg{margin-left:auto;visibility:hidden}
+#cf-state-options [aria-selected=true] svg{visibility:visible}
+.cf-row{flex-wrap:wrap}
+.cf-health{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:11.5px;line-height:1.4;padding:2px 7px;border-radius:6px;background:#252525;color:#bdbdb9;white-space:nowrap}
+.cf-health::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+[data-health=expired] .cf-health,#cf-renew-all{background:#302719;border-color:#524023;color:#efd19a}
+[data-health=unavailable] .cf-health{color:#ffb7af;background:#342422}
+.cf-health[hidden],.card .cf-renew[hidden],.card .actions button[hidden]{display:none!important}
+.cf-renew{color:#efd19a}
+.cf-renew:disabled,.card [data-power]:disabled{cursor:default;opacity:.55}
+body.list #cloudfacts .actions .cf-renew{grid-column:2;grid-row:1}
+#cf-renew-all{font-size:12.5px;min-height:31px;padding:5px 10px}
+#cf-refresh{position:relative;width:36px;height:36px;flex:none;padding:0;color:#c7c7c2;background:transparent;border-color:transparent}
+#cf-refresh:is(:hover,:focus-visible){background:#1c1c1c;border-color:#303030;color:var(--ink)}
+#cf-refresh:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#cf-refresh svg{width:18px;height:18px}
+#cf-refresh::after{content:attr(aria-label);position:absolute;right:calc(100% + 7px);top:50%;transform:translateY(-50%);font-size:12px;font-weight:400;line-height:1.5;padding:5px 9px;border:1px solid #393939;border-radius:7px;background:#222;color:var(--ink);box-shadow:0 4px 14px #0006;pointer-events:none;visibility:hidden}
+#cf-refresh:focus-visible::after{visibility:visible}
+@media(hover:hover){#cf-refresh:hover::after{visibility:visible;transition:visibility 0s .25s}}
+#cf-refresh[aria-busy=true] svg,#cf-bar [aria-busy=true] svg,.cf-renew[aria-busy=true] svg{animation:cf-spin 1s linear infinite}
+@keyframes cf-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#cf-refresh[aria-busy=true] svg,#cf-bar [aria-busy=true] svg,.cf-renew[aria-busy=true] svg{animation:none}}
+#cf-bar .cf-reset{font-size:12px;color:var(--muted)}
+.cf-note{margin:1px 28px 10px;color:#b8b8b2}
+.cf-note.is-error{color:#ffb2a5}
+#cf-tabs a:focus-visible,#cf-bar button:focus-visible,.cf-arch:focus-visible,.cf-link:focus-visible,#cf-machines :focus-visible,#cf-toast button:focus-visible{outline:2px solid #d6d6d0;outline-offset:2px}
+.cf-arch,.cf-iconbtn{padding:4px;border-radius:5px;color:#9c9c97;display:inline-grid;place-items:center;line-height:1}
+.cf-arch:hover,.cf-iconbtn:hover{background:#292929;color:var(--ink)}
+.cf-arch:disabled,.cf-button:disabled{opacity:.5;cursor:default}
+.cf-button{display:inline-flex;justify-content:center;align-items:center;min-height:34px}
+.cf-button.primary{color:#161616;background:var(--ink);font-weight:500}
+.cf-button.primary:hover{background:#ddd}
+#cloudfacts .card .actions:has(.cf-arch){grid-template-columns:24px 24px 34px 24px 24px}
+#cloudfacts .actions .cf-arch{grid-column:4;grid-row:1}
+body.list #cloudfacts .actions>[data-remove]{grid-column:5}
+body.list #cloudfacts .actions>[data-creds]{grid-column:1/-1;grid-row:2}
+.card .title a:has(.cf-favicon){display:flex;align-items:center;gap:10px;min-width:0}
+.cf-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cf-favicon{width:20px;height:20px;border-radius:5px;flex:none;display:grid;place-items:center;overflow:hidden;background:var(--cf-tint,#252525);color:var(--cf-fg,#ccc);position:relative;font-size:10px;font-weight:500;letter-spacing:.01em;line-height:1}
+.cf-favicon::before{content:attr(data-monogram)}
+.cf-favicon img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.cf-favicon.loaded{background:none}
+.cf-favicon.loaded::before{content:none}
+.card.off .cf-favicon{opacity:.6}
+.cf-link{color:#adada8;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;text-align:left;border-radius:3px}
+.cf-link:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.cf-exclude,.cf-exclude-group,body.cf-machines-open>nav,body.cf-machines-open>footer,body.cf-machines-open #cf-bar,body.cf-machines-open .cf-note,body.cf-machines-open #q,body.cf-machines-open #cf-refresh,body.cf-custom-empty #empty,#cf-top [hidden],#cf-machines [hidden],#cf-extra-empty[hidden],#cf-toast[hidden],#cf-machines[hidden]{display:none!important}
+#cf-extra-empty{grid-column:1/-1;text-align:center;padding:56px 10px;color:var(--muted)}
+#cf-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;max-width:calc(100vw - 28px);width:max-content;padding:11px 14px;border:1px solid #444;border-radius:11px;color:#f5f5ef;background:#222;box-shadow:0 6px 28px #0008;z-index:10}
+#cf-toast [data-undo]{color:#ecede8;text-decoration:underline;text-underline-offset:3px}
+#cf-machines{margin:10px auto 52px;padding:0 28px;max-width:1230px}
+#cf-machines h2,#cf-machines h3,#cf-machines p{margin:0;text-transform:none;letter-spacing:normal}
+#cf-machines h2{color:var(--ink);font-weight:500;font-size:24px}
+#cf-machines h3{font-size:16px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+#cf-machines p,#cf-machines small{color:#a7a7a1;font-size:13px;line-height:1.55}
+#cf-machines .cf-section{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:24px 0 16px}
+#cf-machines .cf-feedback{color:#ffb8ae;min-height:0}
+.cf-hosts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;align-items:start}
+.cf-host{border:1px solid #2e2e2e;background:var(--surface);padding:18px;border-radius:14px;min-width:0}
+.cf-host-head{gap:12px;align-items:flex-start}
+.cf-host-icon{border:1px solid #353535;border-radius:11px;background:#202020;display:grid;place-items:center;width:40px;height:40px;flex:none}
+.cf-host-icon svg{width:21px;height:21px}
+.cf-badge,.cf-host-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#a6a6a0}
+.cf-host-status::before{content:"";width:7px;height:7px;border-radius:50%;background:#777}
+.cf-live{color:#9ed0b0}
+.cf-live::before{background:#78c095}
+.cf-badge{background:#232b25;color:#b9ddc2;padding:3px 8px;border-radius:6px;white-space:nowrap;margin-left:auto}
+.cf-host .cf-wrap,.cf-host-actions{flex-wrap:wrap}
+#cf-machines .cf-desc{margin:14px 0}
+#cf-machines .cf-cap{color:#dbdcd5;display:flex;align-items:flex-start;gap:7px;font-size:13px;padding:2px 0}
+.cf-cap svg{flex:none;margin-top:2px;color:#8bbc9b}
+.cf-host-actions{margin-top:16px;gap:6px}
+.cf-host details{border-top:1px solid #303030;padding-top:13px;margin-top:16px}
+.cf-host summary,#cf-machines .cf-help summary{cursor:pointer;color:#d7d7cf}
+.cf-host summary:hover,#cf-machines .cf-help summary:hover{color:white}
+.cf-item{display:flex;align-items:center;text-align:left;width:100%;gap:9px;margin-top:7px;padding:6px;border-radius:6px}
+.cf-item:hover{background:#212121}
+.cf-item .cf-count{margin-left:auto;white-space:nowrap}
+#cf-machines .cf-help{margin-top:20px;padding:15px 18px;border:1px solid var(--line);border-radius:12px}
+#cf-machines .cf-help p{margin-top:12px}
+#cf-machines .cf-help code{display:block;overflow-wrap:anywhere;white-space:pre-wrap;margin:10px 0;color:#e2e2db}
+@media(max-width:1190px){header:has(#cf-tabs){flex-wrap:wrap;gap:9px}#cf-tabs{order:5;flex-basis:100%}header:has(#cf-tabs) .brand{flex:1;margin:0}}
+@media(max-width:760px){
+ #cf-bar{border-bottom:0;gap:10px}
+ #cf-bar .cf-row{width:100%;justify-content:flex-end}
+ #cf-bar .cf-row:not(:has(> :not([hidden]))){display:none}
+ #cf-bar .cf-reset{margin-right:auto}
+ .cf-places{width:100%;border-bottom:1px solid var(--line)}
+ #cf-state-options [role=option]{min-height:42px}
+}
+@media(max-width:650px){
+ #cf-machines{padding-left:16px;padding-right:16px}
+ #cf-bar,.cf-note{margin-left:16px;margin-right:16px}
+ .cf-tabs-link{padding:7px 9px;gap:5px;font-size:12px}
+ #cf-tabs{gap:2px;overflow:auto}
+ .cf-places{gap:clamp(10px,3vw,20px);justify-content:space-between}
+ .cf-place{font-size:12px;gap:5px;min-height:42px}
+ #cf-machines .cf-section{align-items:flex-start;flex-wrap:wrap}
+}
+@media(max-width:450px){
+ header:has(#cf-refresh){grid-template-columns:minmax(0,1fr) auto auto}
+ #cf-tabs{grid-column:1/-1;grid-row:3;width:100%}
+ #cf-tabs .cf-tabs-link{padding:7px 6px}
+ #cf-tabs svg{width:14px}
+ body.cf-machines-open #cf-profile{grid-column:3;grid-row:1}
+ body.cf-machines-open #cf-tabs{grid-row:2}
+ .cf-host{padding:15px}
+}
+@media(max-width:380px){#cf-tabs svg,.cf-place:not([data-place=all]) svg{display:none}}
+
+button.cf-favicon{border:0;padding:0;cursor:pointer;outline:0;box-shadow:0 0 0 1px #ffffff0a}
+button.cf-favicon:hover,button.cf-favicon:focus-visible{box-shadow:0 0 0 2px #151515,0 0 0 3px #aaa}
+.card .title:has(.cf-favicon){overflow:visible;gap:10px}
+.card .title:has(.cf-favicon)>a{min-width:0}
+#cloudfacts .actions .cf-arch[hidden]{display:none}
+.cf-highlight{background:#292927}
+.cf-default{padding:15px 18px;border:1px solid #313130;border-radius:12px;background:#161616;display:flex;align-items:center;gap:7px 18px;flex-wrap:wrap;margin:14px 0}
+.cf-default p{width:100%}
+.cf-default>div{font-size:14px;font-weight:500}
+.cf-default button{color:#c0dcca}
+.cf-default button:disabled{color:#888}
+#cf-picker{color:var(--ink,#f5f5ef);background:#151515;border:1px solid #383836;border-radius:18px;width:min(422px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:23px;font:inherit;box-shadow:0 16px 80px #0008;text-align:left;overscroll-behavior:contain;box-sizing:border-box}
+#cf-picker::backdrop{background:#000a;backdrop-filter:blur(4px)}
+body:has(#cf-picker[open]){overflow:hidden}
+#cf-picker p,#cf-picker h2,#cf-picker h3{margin:0;line-height:1.45;letter-spacing:normal;text-transform:none}
+#cf-picker p{font-size:12.5px;color:#aaa9a4}
+#cf-picker h2{color:var(--ink);font-size:17px;font-weight:500}
+#cf-picker h3{font-size:13px;font-weight:500;margin:20px 0 10px}
+#cf-picker :focus-visible{outline:2px solid #fff;outline-offset:2px}
+#cf-picker .cf-favicon{width:32px;height:32px;border-radius:8px;font-size:13px}
+.cf-picker-head,.cf-original,.cf-picker-actions{display:flex;gap:12px;align-items:center}
+.cf-picker-head>div{min-width:0;flex:1}
+#cf-picker .cf-picker-head .cf-favicon{width:44px;height:44px;font-size:17px;border-radius:11px}
+#cf-picker .cf-original,#cf-picker .cf-swatch{cursor:pointer;appearance:none;background:#1c1c1b;color:inherit;font:inherit;border:1px solid #333332;border-radius:11px;padding:12px;text-align:left}
+#cf-picker .cf-original{width:100%;margin-top:20px}
+#cf-picker .cf-original strong{font-weight:500;font-size:14px}
+#cf-picker .cf-original p{margin-top:2px;font-size:12px}
+#cf-picker .cf-tick{margin-left:auto;width:17px;height:17px;flex:none;border:1px solid #62625f;border-radius:50%;display:grid;place-items:center}
+#cf-picker .cf-tick svg{width:13px;height:13px;visibility:hidden}
+#cf-picker .cf-original[aria-pressed=true] .cf-tick{color:#141414;background:#d9ebdc;border-color:#d9ebdc}
+#cf-picker .cf-original[aria-pressed=true] .cf-tick svg{visibility:visible}
+#cf-picker .cf-symbols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+#cf-picker .cf-swatch{padding:7px;display:grid;place-items:center;aspect-ratio:1;min-width:0}
+#cf-picker .cf-swatch img{width:100%;height:auto;display:block;pointer-events:none}
+#cf-picker .cf-original:hover,#cf-picker .cf-swatch:hover{background:#262625;border-color:#5d5d5a}
+#cf-picker [aria-pressed=true]{background:#202823;border-color:#87a38d}
+#cf-picker .cf-upload{width:100%;margin-top:10px;font-size:13px}
+#cf-picker .cf-picker-hint{margin-top:12px}
+#cf-picker .cf-picker-error:not(:empty){color:#f7ab99;margin-top:10px}
+.cf-picker-actions{justify-content:flex-end;padding-top:17px;border-top:1px solid #30302e;margin-top:18px;font-size:13px}
+.cf-picker-actions button{min-width:86px}
+@media(max-width:1000px){
+ body.list:has(#cf-tabs) main{display:block;overflow:visible}
+ body.list:has(#cf-tabs) .table-head{display:flex;flex-wrap:wrap;gap:3px 12px;padding:0}
+ body.list #cloudfacts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+ body.list #cloudfacts .card{display:block;min-width:0;padding:14px}
+ body.list #cloudfacts .meta{display:flex;flex-wrap:wrap;gap:9px 12px}
+ body.list #cloudfacts .title{width:100%;font-size:15px}
+ body.list #cloudfacts .summary{width:100%;display:flex;flex-wrap:wrap;gap:8px 12px}
+ body.list #cloudfacts .cell-origin{order:-1}
+ body.list #cloudfacts .when{order:2;font-size:12px}
+ body.list #cloudfacts .actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;order:3;margin-left:auto}
+ body.list #cloudfacts .meta>:is(.confirm,.creds,.project-editor,.power-msg,.hintline){order:4;width:100%}
+ body.list #cloudfacts .meta .no-project{display:none}
+ .column-filter-box{max-width:calc(100vw - 32px)}
+ .cf-tabs-link{min-height:32px}
+}
+@media(max-width:390px){#cf-picker{padding:18px}#cf-picker .cf-swatch{padding:5px}#cf-picker .cf-symbols{gap:5px}}
+@media(max-width:600px){
+ body.list:has(#cf-tabs) main{padding-left:16px;padding-right:16px}
+ #cf-tabs{max-width:100%}
+ .cf-tabs-link{padding-left:6px;padding-right:6px}
+ body.list #cloudfacts .actions :is(.cf-arch,[data-remove],[data-copy],[data-project-edit]){min-width:28px;min-height:30px}
+}
+@media(max-width:520px){
+ #cf-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
+ #cf-tabs .cf-tabs-link{flex-direction:column;justify-content:center;gap:2px;min-height:44px;padding:5px 0;font-size:clamp(11px,3.1vw,12px)}
+ #cf-tabs svg{display:none}
+ #cf-tabs .cf-count{font-size:11px}
+}
+#cf-machines .cf-item{scroll-margin-top:158px}
+#cf-tabs a:hover{color:var(--ink)}
+
+</style>`;
+var CATALOG_UI = String.raw`<script>
+(() => {
+'use strict';
+const one=(s,root=document)=>root.querySelector(s), many=(s,root=document)=>[...root.querySelectorAll(s)];
+const header=one('body>header'), main=one('body>main');
+if(!header || !main || !one('#q') || !one('header .tools') || one('#cf-tabs'))return;
+const draw={
+ all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ expired:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+ archive:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
+ restore:'M3 3h18v4H3zM5 7v14h14V7M12 17v-7m-3 3 3-3 3 3',
+ machines:'M3 4h18v6H3zM3 14h18v6H3zM6 7h.1M6 17h.1',
+ cloudflare:'M6.5 18.5a4.5 4.5 0 0 1-.6-8.96A6.2 6.2 0 0 1 18 10a4.3 4.3 0 0 1-.5 8.5z',
+ vm:'M3 4h18v13H3zM8 21h8M12 17v4',
+ ssh:'M5 6l6 6-6 6M13 18h7',
+ down:'m6 9 6 6 6-6',
+ close:'M6 6l12 12M18 6 6 18',check:'m5 12 4 4L19 6',refresh:'M21 12a9 9 0 1 1-3-6.7l3 3M21 3v5.5h-5.5',
+ unknown:'M9 8a3 3 0 1 1 4 2.8c-1 .5-1 1.2-1 2.2m0 4h.1M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0'
+};
+const icon=k=>'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+draw[k]+'"/></svg>';
+function el(tag,cls,text){
+ const node=document.createElement(tag);if(cls)node.className=cls;if(text!=null)node.textContent=text;return node;
+}
+function button(cls,text,click){
+ const b=el('button',cls,text);b.type='button';b.onclick=click;return b;
+}
+function label(n,text){n.title=text;n.setAttribute('aria-label',text);return n}
+const items=()=>many('main .card[data-name]');
+const tabs=el('div','','');tabs.id='cf-tabs';tabs.setAttribute('role','navigation');tabs.setAttribute('aria-label','CloudFacts');
+const sections={catalog:['all','Catálogo'],expired:['expired','Expirados'],archive:['archive','Arquivados'],machines:['machines','Máquinas']};
+for(const [id,[symbol,title]] of Object.entries(sections)){
+ const a=el('a','cf-tabs-link');a.href='#'+id;a.dataset.tab=id;a.innerHTML=icon(symbol)+title+' <span class="cf-count"></span>';tabs.append(a);
+}
+header.insertBefore(tabs,one('.tools',header));
+const top=el('div');top.id='cf-top';header.after(top);
+const bar=el('div');bar.id='cf-bar';
+bar.innerHTML='<div class="cf-places" role="tablist" aria-label="Hospedagem"></div><div class="cf-row"><button class="cf-link cf-reset" hidden>Limpar filtros</button></div>';
+const places=one('.cf-places',bar);
+const results=el('div');results.id='cf-results';results.setAttribute('role','tabpanel');
+main.before(results);results.append(main);
+const note=el('div','cf-note');note.hidden=true;
+const warning=el('div','cf-note is-error');warning.hidden=true;warning.setAttribute('role','status');
+const machines=el('div');machines.id='cf-machines';machines.hidden=true;
+const empty=el('p');empty.id='cf-extra-empty';empty.hidden=true;main.append(empty);
+top.append(bar,warning,note,machines);
+const toast=el('div');toast.id='cf-toast';toast.hidden=true;toast.setAttribute('role','status');document.body.append(toast);
+let timer;
+function inform(message,undo){
+ clearTimeout(timer);toast.replaceChildren(el('span','',message));toast.hidden=false;
+ if(undo){const b=button('cf-link','Desfazer',()=>{toast.hidden=true;undo()});b.dataset.undo='';toast.append(b)}
+ const close=label(button('cf-iconbtn','',()=>toast.hidden=true),'Fechar');close.innerHTML=icon('close');toast.append(close);
+ timer=setTimeout(()=>{toast.hidden=true},undo?8000:5500);
+}
+const originFilter=one('[data-filter="origin"]'), query=one('#q');
+const resetLinks=button('cf-button','',()=>renewVisible());resetLinks.id='cf-renew-all';resetLinks.hidden=true;
+const reload=button('cf-button','',()=>checkLinks(true));reload.id='cf-refresh';reload.innerHTML=icon('refresh');
+reload.setAttribute('aria-label','Atualizar');query.after(reload);
+const states={all:'Todos os links',on:'Links ligados',off:'Links desligados',unavailable:'Indisponíveis',unknown:'Sem confirmação'};
+const stateMenu=el('div','cf-state');
+const state=button('cf-button','',()=>options.hidden?openState():closeState());
+state.id='cf-filter-state';state.setAttribute('aria-haspopup','listbox');state.setAttribute('aria-expanded','false');
+const options=el('div');options.id='cf-state-options';options.hidden=true;
+options.setAttribute('role','listbox');options.setAttribute('aria-label','Estado do link');
+state.setAttribute('aria-controls',options.id);
+stateMenu.append(state,options);one('.cf-row',bar).append(resetLinks,stateMenu);
+for(const [value,title] of Object.entries(states)){
+ const option=el('div','',title);option.tabIndex=-1;option.dataset.value=value;option.setAttribute('role','option');
+ option.insertAdjacentHTML('beforeend',icon('check'));
+ option.onclick=()=>{setState(value);closeState(true);render()};
+ options.append(option);
+}
+function setState(value){
+ state.value=value;state.textContent=states[value];state.insertAdjacentHTML('beforeend',icon('down'));
+ state.setAttribute('aria-label','Estado do link, '+states[value]);
+ for(const option of options.children)option.setAttribute('aria-selected',String(option.dataset.value===value));
+}
+function openState(){
+ options.hidden=false;state.setAttribute('aria-expanded','true');
+ one('[aria-selected=true]',options).focus();
+}
+function closeState(restore=false){
+ options.hidden=true;state.setAttribute('aria-expanded','false');
+ if(restore)state.focus();
+}
+setState('all');
+stateMenu.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!options.hidden){e.preventDefault();closeState(true);return}
+ if(e.target===state){
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();openState()}
+  return;
+ }
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click();return}
+ const list=[...options.children], i=list.indexOf(e.target);
+ const next={ArrowDown:Math.min(i+1,list.length-1),ArrowUp:Math.max(i-1,0),Home:0,End:list.length-1}[e.key];
+ if(next!==undefined){e.preventDefault();list[next].focus()}
+});
+function dismissState(e){if(!options.hidden&&!stateMenu.contains(e.target))closeState()}
+document.addEventListener('click',dismissState);
+document.addEventListener('focusin',dismissState);
+const links=new WeakMap(),renewing=new Set();
+let refreshing=false,batch=false,linksLoaded=false,linksVerified=false,expiryTimer;
+const locations={all:'Todos',cloudflare:'Cloudflare',vm:'VM',ssh:'SSH',unknown:'Outro'};
+let place=originFilter?.value==='*'?'all':originFilter?.value||'all', mode='catalog', archiveReady=false, archiveFailed=false;
+let allowed=new Set(), archived=new Set(), inventory=null, machineError=false, checking=false, saving=false;
+let pendingPicker=null;
+const activeWrites=new Set();
+const loc=card=>card.dataset.origin||'unknown';
+const hasExpired=card=>Date.parse(links.get(card)?.expiresAt)<=Date.now();
+function sectionFor(card){
+ if(archived.has(card.dataset.name))return 'archive';
+ if(!linksLoaded&&card.dataset.vis==='private')return 'pending';
+ return hasExpired(card)?'expired':'catalog';
+}
+function watchExpiry(){
+ clearTimeout(expiryTimer);
+ const now=Date.now();
+ const next=items().reduce((soonest,card)=>{
+  const at=Date.parse(links.get(card)?.expiresAt);
+  return at>now?Math.min(soonest,at):soonest;
+ },Infinity);
+ if(Number.isFinite(next))expiryTimer=setTimeout(()=>{render();watchExpiry()},Math.min(next-now+1,2147483647));
+}
+function status(card){
+ const live=links.get(card);
+ if(card.classList.contains('off')||live?.state==='stopped')return 'off';
+ if(live?.state==='unavailable')return 'unavailable';
+ if(hasExpired(card))return 'expired';
+ if(live?.state==='unknown'||(card.dataset.switch!=='1'&&!live))return 'unknown';
+ return 'on';
+}
+async function request(route,body) {
+ const resp=await fetch('/.cloudfact/'+route,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{'x-cloudfact':'1',...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+ const data=await resp.json().catch(()=>({}));
+ if(!resp.ok) throw Error(resp.status===401?'Sua sessão expirou. Atualize a página.':data.message||'Não foi possível salvar. Tente novamente.');
+ return data;
+}
+const colors=[['#28253b','#c6bcfd'],['#213239','#96d8e3'],['#382a21','#e4bc94'],['#26342e','#9edab4'],['#362530','#e3a8c3'],['#202f47','#a9c7ef']];
+function paint(node,name,src) {
+ const hash=[...name].reduce((v,c)=>(v*31+c.charCodeAt(0))>>>0,0);
+ const pair=colors[hash%colors.length];
+ node.classList.remove('loaded');node.replaceChildren();
+ node.style.setProperty('--cf-fg',pair[1]);node.style.setProperty('--cf-tint',pair[0]);
+ node.dataset.monogram=name.split(/[-_.]+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';
+ if(!src || !/^data:image\/(png|jpeg|webp|gif|x-icon|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src))return;
+ const img=el('img');img.alt='';img.onload=()=>{if(img.parentNode===node)node.classList.add('loaded')};img.onerror=()=>img.remove();
+ node.append(img);img.src=src;
+}
+const nativeIcon=c=>inventory?.icons?.[c.dataset.name]||inventory?.icons?.['project:'+c.dataset.project];
+const chosen=c=>inventory?.selected?.[c.dataset.name];
+const currentIcon=c=>chosen(c)||nativeIcon(c);
+const count=(root,n)=>one('.cf-count',root).textContent=n;
+function go(target){
+ if(location.hash==='#'+target) showSection();
+ else location.hash=target;
+}
+const setPlace=v=>{
+ place=v;
+ if(originFilter) {originFilter.value=v==='all'?'*':v;originFilter.dispatchEvent(new Event('change',{bubbles:true}))}
+ render();
+};
+for(const [id,title] of Object.entries(locations)){
+ const b=button('cf-place','',()=>setPlace(id));b.dataset.place=id;
+ b.id='cf-place-'+id;b.setAttribute('role','tab');b.setAttribute('aria-controls',results.id);
+ b.innerHTML=icon(id)+(id==='all'?'':title)+' <span class="cf-count"></span>';
+ places.append(b);
+}
+places.addEventListener('keydown',e=>{
+ const visible=many('[role=tab]:not([hidden])',places), i=visible.indexOf(e.target);
+ const next={ArrowRight:(i+1)%visible.length,ArrowLeft:(i+visible.length-1)%visible.length,Home:0,End:visible.length-1}[e.key];
+ if(i<0||next===undefined)return;
+ e.preventDefault();visible[next].focus();visible[next].click();
+});
+function clearFilters(){
+ query.value='';query.dispatchEvent(new Event('input',{bubbles:true}));
+ for(const field of many('[data-filter]')){
+  field.value=field.tagName==='INPUT'?'':'*';
+  field.dispatchEvent(new Event(field.tagName==='INPUT'?'input':'change',{bubbles:true}));
+ }
+ const all=one('body>nav button[data-project="*"]');if(all)all.click();
+ setState('all');place='all';render();
+}
+one('.cf-reset',bar).onclick=clearFilters;
+originFilter?.addEventListener('change',()=>{place=originFilter.value==='*'?'all':originFilter.value;render()});
+function jump(card){
+ clearFilters();query.value=card.dataset.name;query.dispatchEvent(new Event('input',{bubbles:true}));
+ const target=sectionFor(card);
+ go(target==='pending'?'catalog':target);
+}
+function setupCard(card) {
+ const name=card.dataset.name, title=one('.title',card), actions=one('.actions',card);
+ const anchor=one('.title a',card);
+ if(!anchor||!actions)return;
+ const favicon=label(button('cf-favicon','',()=>pickIcon(card)),'Escolher ícone de '+name);
+ title.prepend(favicon);
+ const tag=el('span','cf-health');tag.hidden=true;title.append(tag);
+ const renew=label(button('cf-iconbtn cf-renew','',()=>renewOne(card)),'Renovar link de '+name);
+ renew.innerHTML=icon('refresh');renew.hidden=true;actions.prepend(renew);
+ anchor.addEventListener('click',e=>{
+  if(status(card)==='expired'){e.preventDefault();inform('Link expirado. Clique em renovar para gerar outro.');renew.focus();}
+ });
+ paint(favicon,name,currentIcon(card));
+ const move=button('cf-arch','',()=>toggleArchive(card,!archived.has(name)));
+ move.hidden=true;actions.insertBefore(move,one('[data-remove]',actions));
+ const where=one('.cell-origin',card);
+ const link=button('cf-link','',()=>showHost(card));
+ link.dataset.hostFor=name;
+ if(where){link.append(...where.childNodes);where.append(link)}
+ else {link.innerHTML=icon(loc(card))+locations[loc(card)];one('.sub',card)?.append(link)}
+ label(link,'Ver onde '+name+' está hospedado');
+}
+function paintStatus(card){
+ const tag=one('.cf-health',card);
+ if(!tag)return;
+ const live=links.get(card), kind=status(card), name=card.dataset.name;
+ const text={off:'Desligado',expired:'Expirado',unavailable:'Indisponível',unknown:'Sem confirmação'}[kind]||'';
+ const title=live?.state==='stopped'?'O túnel está parado na máquina de origem.':
+   kind==='unavailable'?'A máquina não conseguiu alcançar o serviço.':
+   live?.expiresAt?(kind==='expired'?'Expirou em ':'Válido até ')+new Date(live.expiresAt).toLocaleString('pt-BR'):text;
+ if(card.dataset.health!==kind){
+  card.dataset.health=kind;tag.hidden=!text;tag.textContent=text;
+ }
+ tag.title=title;
+ const copy=one('.actions [data-copy]',card), renew=one('.cf-renew',card);
+ const expired=kind==='expired';
+ if(copy)copy.hidden=expired;
+ renew.hidden=!expired;
+ renew.disabled=batch||refreshing||renewing.has(card);
+ renew.setAttribute('aria-busy',String(renewing.has(card)));
+ if(expired)renew.title='Renovar link de '+name+' · '+title;
+ const power=one('[data-power]',card);
+ if(power){
+  const stopped=live?.state==='stopped'||live?.state==='unavailable';
+  if(stopped){
+   power.disabled=true;power.dataset.blocked='1';power.setAttribute('aria-checked','false');
+   label(power,title);
+  }else if(power.dataset.blocked){
+   delete power.dataset.blocked;power.disabled=false;
+   const on=!card.classList.contains('off');power.setAttribute('aria-checked',String(on));
+   label(power,(on?'Desligar ':'Ligar ')+name);
+  }
+ }
+}
+function updateLink(card,link){
+ if(link?.href){
+  const anchor=one('.title a',card);
+  const target=new URL(link.href);
+  if(card.dataset.vis!=='private'||!anchor||new URL(anchor.href).origin!==target.origin||
+     !target.hash.startsWith('#key='))throw Error('Endereço inválido para este CloudFact.');
+  anchor.href=target.href;
+  const copy=one('.actions [data-copy]',card);if(copy)copy.dataset.copy=target.href;
+ }
+ links.set(card,link);
+}
+async function checkLinks(manual){
+ if(refreshing||batch||renewing.size)return;
+ refreshing=true;reload.setAttribute('aria-busy','true');warning.hidden=true;render();
+ try{
+  const result=await request('state?live=1');
+  if(!result.deploys)throw Error('Não foi possível atualizar o status.');
+  // Only a user-initiated refresh can replace the page. Initial loads must never loop.
+  const version=document.body.dataset.cfVersion;
+  if(manual&&version&&result.catalogVersion&&result.catalogVersion!==version){
+   if(!activeWrites.size&&!one('dialog[open],.project-editor:not([hidden])')){
+    location.reload();return;
+   }
+   inform('Nova versão disponível. Clique em Atualizar depois de terminar a edição.');
+  }
+  for(const card of items()){
+   const entry=result.deploys[card.dataset.name];
+   if(entry?.removed){card.remove();continue;}
+   if(typeof entry?.on==='boolean'){
+    card.dataset.switch='1';
+    if(typeof setOff==='function')setOff(card,!entry.on);
+    else card.classList.toggle('off',!entry.on);
+   }
+   let live=entry?.link;
+   if(!result.verified&&!live&&links.get(card)?.expiresAt)live=links.get(card);
+   if(entry?.error&&live?.state!=='stopped')live={state:'unavailable'};
+   if(!live&&(!entry||loc(card)==='vm'||loc(card)==='ssh'||(!result.verified&&card.dataset.vis==='private')))live={state:'unknown'};
+   updateLink(card,live);
+  }
+  linksVerified=!!result.verified;
+  if(!linksVerified){
+   warning.textContent='A VM não respondeu. Só foi possível confirmar os controles da Cloudflare.';
+   warning.hidden=false;
+  }
+ }catch(e){
+  linksVerified=false;warning.textContent=manual?e.message:'Falha na atualização';warning.hidden=false;
+ }finally{
+  refreshing=false;linksLoaded=true;reload.removeAttribute('aria-busy');render();watchExpiry();
+  document.body.classList.add('cf-links-loaded');
+ }
+}
+async function renewOne(card,bulk=false){
+ if(refreshing||renewing.has(card)||status(card)!=='expired'||(!bulk&&batch))return false;
+ const name=card.dataset.name;
+ renewing.add(card);render();
+ try{
+  const result=await request('renew',{name,expiresAt:links.get(card).expiresAt});
+  if(result.name!==name||!result.link?.href||!(Date.parse(result.link.expiresAt)>Date.now()))throw Error('Não foi possível confirmar a renovação.');
+  updateLink(card,result.link);
+  if(!bulk){
+   inform('Link de '+name+' renovado até '+new Date(result.link.expiresAt).toLocaleString('pt-BR')+'.');
+   if(mode==='expired')one('[data-tab="expired"]',tabs).focus({preventScroll:true});
+   else one('.title a',card)?.focus();
+  }
+  return true;
+ }catch(err){if(!bulk)inform(err.message);return false}
+ finally{renewing.delete(card);render();watchExpiry()}
+}
+async function renewVisible(){
+ if(mode!=='expired'||refreshing||batch||renewing.size)return;
+ const rows=items().filter(c=>!c.hidden&&!c.classList.contains('cf-exclude')&&status(c)==='expired');
+ if(!rows.length)return;
+ batch=true;let ok=0;
+ resetLinks.setAttribute('aria-busy','true');
+ try{
+  for(const [i,card] of rows.entries()){
+   resetLinks.textContent='Renovando '+(i+1)+' de '+rows.length;
+   if(await renewOne(card,true))ok++;
+  }
+  inform(ok+' de '+rows.length+' links renovados.'+(ok<rows.length?' Atualize o status para conferir os restantes.':''));
+ }finally{batch=false;resetLinks.removeAttribute('aria-busy');render()}
+}
+async function toggleArchive(card,value){
+ const name=card.dataset.name;
+ if(activeWrites.has(name)||!allowed.has(name))return;
+ activeWrites.add(name);render();
+ try{
+  const result=await request('archive',{name,archived:value});
+  if(result.archived!==value)throw Error('O servidor não confirmou a alteração.');
+  if(value)archived.add(name);else archived.delete(name);
+  inform(value?name+' foi arquivado. O link não mudou.':name+' voltou ao catálogo.',()=>toggleArchive(card,!value));
+ }catch(err){inform(err.message)}
+ finally{activeWrites.delete(name);render()}
+}
+let archiveRead=0;
+async function loadArchive(){
+ const revision=++archiveRead;
+ try{
+  const data=await request('archive');
+  if(revision!==archiveRead||activeWrites.size)return;
+  archived=new Set(data.archived);allowed=new Set(data.archivable);archiveFailed=false;archiveReady=true;
+ }catch{archiveFailed=true;archiveReady=false}
+ render();
+}
+function render(){
+ const cards=items(), groups={catalog:[],expired:[],archive:[],pending:[]};
+ for(const card of cards)groups[sectionFor(card)].push(card);
+ const selected=groups[mode]||[], members=new Set(selected);
+ for(const tab of ['catalog','expired','archive']){
+  const ready=tab==='archive'?archiveReady:linksLoaded;
+  count(one('[data-tab="'+tab+'"]'),ready?(tab==='expired'&&!linksVerified&&!groups.expired.length?'–':groups[tab].length):'');
+ }
+ for(const b of many('.cf-place',bar)){
+  const key=b.dataset.place, total=selected.filter(c=>key==='all'||loc(c)===key).length;
+  if(key==='all')b.setAttribute('aria-label',locations.all+' '+total);
+  b.setAttribute('aria-selected',String(place===key));b.tabIndex=place===key?0:-1;count(b,total);
+  if(place===key)results.setAttribute('aria-labelledby',b.id);
+  b.hidden=key!=='all'&&place!==key&&!cards.some(c=>loc(c)===key);
+ }
+ let visible=0;
+ let expired=0;
+ for(const card of cards){
+  const name=card.dataset.name, saved=archived.has(name);
+  const exclude=!members.has(card)||(place!=='all'&&loc(card)!==place)||(!stateMenu.hidden&&state.value!=='all'&&status(card)!==state.value);
+  if(!exclude&&!card.hidden)visible++;
+  if(!exclude&&!card.hidden&&status(card)==='expired')expired++;
+  paintStatus(card);
+  card.classList.toggle('cf-exclude',exclude);
+  const b=one('.cf-arch',card);
+  if(b){
+   b.hidden=!archiveReady||!allowed.has(name);
+   b.disabled=activeWrites.has(name);
+   if(b.dataset.archived!==String(saved)){
+    b.dataset.archived=String(saved);b.innerHTML=icon(saved?'restore':'archive');
+    label(b,(saved?'Restaurar ':'Arquivar ')+name);
+   }
+  }
+ }
+ resetLinks.hidden=mode!=='expired'||(!expired&&!batch);
+ resetLinks.disabled=refreshing||!!renewing.size||batch;
+ if(!batch)resetLinks.textContent='Renovar expirados ('+expired+')';
+ reload.disabled=refreshing||!!renewing.size||batch;
+ for(const s of many('main section'))s.classList.toggle('cf-exclude-group',!one('.card:not(.cf-exclude):not([hidden])',s));
+ const filtered=place!=='all'||(!stateMenu.hidden&&state.value!=='all')||query.value.trim()||one('.filter-button[aria-pressed=true]')||one('body>nav button[aria-pressed=true]:not([data-project="*"])');
+ one('.cf-reset',bar).hidden=!filtered;
+ note.hidden=!archiveFailed && mode!=='archive';
+ note.classList.toggle('is-error',archiveFailed);
+ note.textContent=archiveFailed?'Arquivo indisponível. As ações de arquivamento estão suspensas.':'Arquivar organiza a lista. Os links e serviços mantêm o estado anterior.';
+ document.body.classList.toggle('cf-custom-empty',!visible);
+ empty.hidden=visible>0;
+ empty.textContent=mode==='expired'&&!linksLoaded?'Verificando os links…':
+  mode==='expired'&&!groups.expired.length?(linksVerified?'Nenhum link expirado.':'Não foi possível confirmar os vencimentos. Clique em Atualizar para tentar de novo.'):
+  mode==='archive'&&!groups.archive.length&&!filtered?'Nenhum Cloudfact arquivado.':'Nenhum Cloudfact corresponde aos filtros.';
+ if(mode==='machines') renderMachines();
+}
+function showSection(){
+ pendingPicker=null;
+ const id=location.hash.slice(1);
+ mode=Object.hasOwn(sections,id)?id:'catalog';
+ closeState();stateMenu.hidden=mode==='expired';
+ const on=mode==='machines';if(!on)targetName='';
+ document.body.classList.toggle('cf-machines-open',on);machines.hidden=!on;results.hidden=on;
+ for(const link of many('[data-tab]',tabs)){
+  if(link.dataset.tab===mode)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+ }
+ render();
+ if(on)loadMachines();
+ window.scrollTo(0,0);
+}
+
+let targetName='',machineMessage='';
+function showHost(card){
+ targetName=card.dataset.name;go('machines');
+}
+function refreshIcons(){
+ for(const card of items()){
+  const b=one('.cf-favicon',card);if(!b)continue;
+  paint(b,card.dataset.name,currentIcon(card));
+ }
+}
+async function loadMachines(update){
+ if(checking||saving)return;
+ checking=true;saving=!!update;machineMessage='';
+ if(mode==='machines')renderMachines();
+ try{
+  const next=await request('machines',update);
+  if(!Array.isArray(next.machines))throw Error();
+  inventory=next;machineError=false;
+  count(one('[data-tab="machines"]'),next.machines.filter(m=>m.connected).length);
+  refreshIcons();
+  if(update)inform(update.id?'Máquina padrão salva.':'Seleção automática restaurada.');
+ }catch{
+  machineError=true;count(one('[data-tab="machines"]'),'');
+  machineMessage=update?'Não foi possível confirmar a alteração. Atualize as máquinas.':'Não foi possível consultar a VM. Atualize para confirmar o estado das máquinas.';
+ }finally{checking=false;saving=false;if(mode==='machines')renderMachines();
+  const card=pendingPicker;pendingPicker=null;
+  if(card&&card.isConnected){if(machineError)inform('A VM está indisponível. Tente de novo em instantes.');else pickIcon(card)}
+ }
+}
+function renderMachines(){
+ const expanded=new Set(many('details[open]',machines).map(d=>d.dataset.id));
+ const cloud={id:'cloudflare',kind:'cloudflare',label:'Cloudflare',apps:items().filter(c=>loc(c)==='cloudflare').map(c=>c.dataset.name)};
+ const hosts=inventory?.machines||[];
+ const heading=el('div','cf-section'),left=el('div');
+ const def=hosts.find(h=>h.id===inventory?.preferred);
+ left.append(el('h2','','Máquinas'),el('p','',checking?'Consultando a VM…':machineError?'Conexão sem confirmação':inventory?'Verificado às '+new Date(inventory.checkedAt).toLocaleTimeString('pt-BR'):''));
+ const reload=button('cf-button','',()=>loadMachines());reload.innerHTML=icon('refresh')+' Atualizar';reload.disabled=checking;
+ heading.append(left,reload);
+ machines.replaceChildren(heading);
+ if(machineMessage)machines.append(el('p','cf-feedback',machineMessage));
+ const line=el('div','cf-default'),auto=button('cf-link','Usar seleção automática',()=>loadMachines({id:null}));
+ auto.disabled=checking||machineError;
+ line.append(el('div','','Padrão para novos apps · '+(inventory?(inventory.preferred?def?.label||'Máquina indisponível':'Automático (VM)'):'—')));
+ if(inventory?.preferred)line.append(auto);
+ line.append(el('p','','Aplica-se a novos apps expostos pelo Cloudfact nesta VM. A escolha explícita de um destino tem prioridade. Sites estáticos e apps já publicados continuam onde estão.'));
+ machines.append(line);
+ const caps={publish:'Publicar apps e controlar links',projects:'Organizar projetos e ícones',remove:'Excluir publicações',forward:'Encaminhar a porta do app via SSH'};
+ let focused;
+ function hostCard(h){
+  const isCloud=h.kind==='cloudflare', isVM=h.kind==='vm', entry=el('article','cf-host');
+  const head=el('div','cf-host-head'),badge=el('span','cf-host-icon'), name=el('div');
+  badge.innerHTML=icon(h.kind);
+  name.append(el('h3','',(isVM?'VM · ':isCloud?'':'SSH · ')+h.label));
+  if(isCloud)name.append(el('small','','Hospedagem direta'));
+  else name.append(el('span','cf-host-status'+(h.connected&&!machineError?' cf-live':''),machineError?'Sem confirmação':h.connected?'Conectada':'Desconectada'));
+  head.append(badge,name);
+  if(!isCloud&&inventory.preferred===h.id)head.append(el('span','cf-badge','Padrão'));
+  const desc=isCloud?'Arquivos servidos diretamente pela Cloudflare. Funcionam com a VM desligada.':isVM?'Esta VM gerencia o catálogo. Os apps abaixo dependem dos serviços que rodam nela.':'O Cloudfact usa um túnel até a máquina remota. O painel não abre um terminal remoto.';
+  entry.append(head,el('p','cf-desc',desc));
+  for(const key of h.permissions||[]){
+   if(!caps[key])continue;
+   const cap=el('p','cf-cap');cap.innerHTML=icon('check');cap.append(caps[key]);entry.append(cap);
+  }
+  if(!isCloud&&inventory.preferred!==h.id){
+   const actions=el('div','cf-host-actions'),make=button('cf-button','Definir como padrão',()=>loadMachines({id:h.id}));
+   make.disabled=!h.connected||checking||machineError;
+   actions.append(make);entry.append(actions);
+  }
+  const cards=items().filter(c=>h.apps.includes(c.dataset.name));
+  const list=el('details');list.dataset.id=h.id;
+  list.open=expanded.has(h.id)||h.apps.includes(targetName);
+  list.append(el('summary','',cards.length+' '+(cards.length===1?'Cloudfact':'Cloudfacts')));
+  for(const c of cards){
+   const item=button('cf-item','',()=>jump(c)), fav=el('span','cf-favicon');
+   paint(fav,c.dataset.name,currentIcon(c));
+   item.append(fav,el('span','cf-name',c.dataset.name),el('span','cf-count',archived.has(c.dataset.name)?'Arquivado':hasExpired(c)?'Expirado':status(c)==='off'?'Desligado':''));
+   if(c.dataset.name===targetName){item.classList.add('cf-highlight');focused=item}
+   list.append(item);
+  }
+  entry.append(list);return entry;
+ }
+ const grid=el('div','cf-hosts');
+ for(const host of hosts)grid.append(hostCard(host));
+ grid.append(hostCard(cloud));machines.append(grid);
+ const help=el('details','cf-help');help.dataset.id='help';help.open=expanded.has('help');
+ help.append(el('summary','','Como conectar outra máquina?'),el('p','','Na VM, use uma conexão SSH já configurada para expor a porta do app remoto. A máquina passa a aparecer aqui quando o túnel estiver ativo.'),el('code','','cloudfact expose <porta> --ssh <alias> --name <nome>'));
+ machines.append(help);
+ if(focused&&!checking){requestAnimationFrame(()=>{if(focused.isConnected)focused.focus()})}
+}
+
+const symbols=[
+ ['Bússola','#6050db','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 8l-2.5 5.5L8 16l2.5-5.5Z'],
+ ['Relâmpago','#bf6918','M14 2 4 14h7l-1 8 10-12h-7z'],
+ ['Mensagem','#098568','M20 12a8 8 0 0 1-11.4 7.2L4 20l.9-4.3A8 8 0 1 1 20 12M9 12h.1M12 12h.1M15 12h.1'],
+ ['Gráfico','#1667b8','M5 5v14h15M9 14v-3m4 3V6m4 8V9'],
+ ['Estrela','#c04d76','m12 3 2.7 5.6 6.2.9-4.5 4.4 1.1 6.2-5.5-3-5.5 3 1.1-6.2-4.5-4.4 6.2-.9z'],
+ ['Terminal','#44454a',draw.ssh],
+ ['Pasta','#9563bc','M3 7V5h7l2 3h9v11H3z'],
+ ['Música','#be4c36','M10 17V6l10-2v11m-10 2a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0m10-2a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0'],
+ ['Nuvem','#117f99',draw.cloudflare],
+ ['Cadeado','#4553aa','M5 10h14v10H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v2'],
+ ['Coração','#c03f58','M12 20 4 12C-1 5 8 1 12 7c4-6 13-2 8 5z'],
+ ['Código','#267551','m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16']
+];
+function png(drawPixels){
+ const c=el('canvas');c.width=c.height=64;const ctx=c.getContext('2d');drawPixels(ctx);
+ return c.toDataURL('image/png');
+}
+function tile(color,d){
+ return png(ctx=>{
+  ctx.scale(64/24,64/24);ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(0,0,24,24,5.6);ctx.fill();
+  ctx.translate(2,2);ctx.scale(20/24,20/24);ctx.strokeStyle='white';ctx.lineWidth=2;
+  ctx.lineJoin=ctx.lineCap='round';ctx.stroke(new Path2D(d));
+ });
+}
+async function uploaded(file){
+ if(!file||file.size>2097152||!['image/png','image/jpeg','image/webp','image/svg+xml'].includes(file.type))throw Error('Use PNG, JPEG, WebP ou SVG de até 2 MB.');
+ const img=new Image(),url=URL.createObjectURL(file);
+ try{
+  img.src=url;await img.decode();
+  const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h||w*h>16777216)throw Error();
+  const ratio=64/Math.max(w,h);
+  return png(ctx=>{ctx.imageSmoothingQuality='high';ctx.drawImage(img,(64-w*ratio)/2,(64-h*ratio)/2,w*ratio,h*ratio)});
+ }catch{throw Error('Não conseguimos ler a imagem. Tente uma imagem menor ou outro formato.')}
+ finally{URL.revokeObjectURL(url)}
+}
+function pickIcon(c){
+ if(!inventory||machineError){
+  pendingPicker=c;
+  if(!checking)loadMachines();
+  return;
+ }
+ const name=c.dataset.name, initial=chosen(c)||null, auto=nativeIcon(c);
+ const useTab=inventory.workers.includes(name);
+ if(!inventory.editable.includes(name)){inform('Este item não permite alterações pelo catálogo.');return}
+ const dlg=el('dialog');dlg.id='cf-picker';dlg.setAttribute('aria-labelledby','cf-pick-title');
+ const heading=el('div','cf-picker-head'), preview=el('span','cf-favicon'), title=el('div');
+ const h=el('h2','','Ícone do Cloudfact');h.id='cf-pick-title';title.append(h,el('p','cf-name',name));
+ const close=label(button('cf-iconbtn','',()=>dlg.close()),'Fechar');close.innerHTML=icon('close');
+ heading.append(preview,title,close);
+ const original=button('cf-original','',()=>select(null)),thumb=el('span','cf-favicon');
+ paint(thumb,name,auto);
+ const desc=el('div');desc.append(el('strong','','Usar favicon do projeto'),el('p','',auto?'Segue o ícone original do projeto.':'Sem favicon detectado. Usamos as iniciais no catálogo.'));
+ const tick=el('span','cf-tick');tick.innerHTML=icon('check');original.append(thumb,desc,tick);
+ const choices=el('div','cf-symbols');
+ const upload=button('cf-button cf-upload','Enviar imagem',()=>file.click());
+ const file=el('input');file.type='file';file.hidden=true;file.accept='image/png,image/jpeg,image/webp,image/svg+xml';
+ const hint=el('p','cf-picker-hint',useTab?'O ícone escolhido aparece no catálogo e na aba do navegador ao abrir o app.':'Este túnel não tem um endereço Cloudfact gerenciado. O ícone aparece só no catálogo.');
+ const error=el('p','cf-picker-error');error.setAttribute('role','alert');
+ const actions=el('div','cf-picker-actions'),cancel=button('cf-button','Cancelar',()=>dlg.close()),save=button('cf-button primary','Salvar',commit);
+ actions.append(cancel,save);
+ dlg.append(heading,original,el('h3','','Personalizar'),choices,upload,file,hint,error,actions);
+ let busy=false, value=initial;
+ const tiles=new Map();
+ function addTile(v,labelText){
+  const b=label(button('cf-swatch','',()=>select(v)),labelText);const img=el('img');img.alt='';img.src=v;b.append(img);choices.append(b);tiles.set(v,b);
+ }
+ for(const [labelText,color,d] of symbols)addTile(tile(color,d),labelText);
+ if(initial&&!tiles.has(initial))addTile(initial,'Imagem atual');
+ function select(v){
+  value=v;paint(preview,name,v||auto);error.textContent='';
+  original.setAttribute('aria-pressed',String(v===null));for(const [k,b] of tiles)b.setAttribute('aria-pressed',String(v===k));
+  save.disabled=busy||v===initial;
+ }
+ function lock(on){
+  busy=on;for(const b of many('button',dlg))b.disabled=on;
+  save.disabled=on||value===initial;
+ }
+ file.onchange=async()=>{
+  if(!file.files.length)return;
+  lock(true);
+  try{
+   const v=await uploaded(file.files[0]);
+   if(!tiles.has(v))addTile(v,'Imagem enviada');select(v);
+  }catch(e){error.textContent=e.message}
+  finally{file.value='';lock(false)}
+ };
+ async function commit(){
+  if(busy||value===initial)return;
+  lock(true);error.textContent='';save.textContent='Salvando…';
+  try{
+   const saved=await request('icon',{name,icon:value});
+   if(saved.name!==name||saved.applied!==useTab)throw Error('Não foi possível confirmar a alteração.');
+   if(value)inventory.selected[name]=value;else delete inventory.selected[name];
+   refreshIcons();dlg.close();
+   inform(value?'Ícone de '+name+' atualizado.':'Favicon original restaurado.');
+  }catch(e){error.textContent=e.message}
+  finally{lock(false);save.textContent='Salvar'}
+ }
+ select(initial);document.body.append(dlg);
+ dlg.onclose=()=>dlg.remove();dlg.oncancel=e=>{if(busy)e.preventDefault()};
+ dlg.onclick=e=>{if(e.target!==dlg||busy)return;const b=dlg.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dlg.close()};
+ dlg.showModal();
+}
+items().forEach(setupCard);
+const observer=new MutationObserver(mutations=>{
+ if(!mutations.some(m=>m.type==='attributes'?m.target.matches('.card'):Array.from(m.removedNodes).some(n=>n.matches?.('.card'))))return;
+ if(mutations.some(m=>m.attributeName==='data-project'))refreshIcons();
+ render();
+});
+observer.observe(main,{subtree:true,attributes:true,attributeFilter:['hidden','class','data-switch','data-project'],childList:true});
+window.addEventListener('hashchange',showSection);
+query.addEventListener('input',()=>render());
+showSection();loadMachines();loadArchive();checkLinks(false);
+})();
+</script>`;
+
+// src/backends/workers/profile-js.ts
+var style = `<style>
+#cf-profile{position:relative;flex:none;margin-left:4px}
+#cf-profile summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;user-select:none}
+#cf-profile summary::-webkit-details-marker{display:none}
+#cf-profile summary span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--surface);font-size:14px;font-weight:500}
+#cf-profile summary:hover,#cf-profile[open] summary{box-shadow:inset 0 0 0 1px #777771}
+#cf-profile :is(summary,a,button):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#cf-profile .cf-menu{position:absolute;z-index:1;right:0;top:calc(100% + 8px);width:min(252px,calc(100vw - 32px));max-height:calc(100dvh - 80px);overflow:auto;background:#191919;border:1px solid #343434;border-radius:13px;padding:6px;box-shadow:0 12px 36px #0008,0 2px 6px #0004}
+#cf-profile bdi{display:block;overflow-wrap:anywhere;font-size:13px;color:#bdbdb7;padding:9px 6px 12px;margin:0 5px 5px;border-bottom:1px solid #303030}
+#cf-profile form{margin:0}
+#cf-profile :is(a,button){display:flex;align-items:center;gap:11px;width:100%;min-height:42px;border:0;border-radius:8px;padding:8px 11px;font:inherit;font-size:14px;text-decoration:none;color:var(--ink);background:none;cursor:pointer}
+#cf-profile svg{color:#acaca7}
+#cf-profile :is(a,button):is(:hover,:focus-visible){background:#2b2b2b}
+#cf-profile :is(a,button):is(:hover,:focus-visible) svg{color:inherit}
+@media(max-width:780px){header .slogan{display:none}}
+@media(max-width:600px){header{padding:14px 16px;gap:10px}header #q{width:clamp(130px,100vw - 300px,240px);font-size:16px}}
+@media(max-width:450px){
+  header{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  header .tools{display:contents}
+  header #q{grid-area:2/1/3/-1;width:100%;min-width:0}
+  #cf-profile{margin:0}
+  #cf-profile :is(a,button){min-height:46px}
+}
+</style>`;
+var passkeys = `<a href="/.cloudfact/passkeys">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M14 13a6 6 0 1 0-3-3L3 18v3h4v-3h3v-3h2z"/><circle cx="17" cy="7" r="1"/>
+  </svg>Passkeys
+</a>`;
+var menu = `<details id="cf-profile">
+  <summary aria-label="Account menu"><span aria-hidden="true">{{initial}}</span></summary>
+  <div class="cf-menu">
+    <bdi dir="ltr">{{email}}</bdi>
+    {{passkeys}}
+    <form action="/.cloudfact/logout" method="post">
+      <button type="submit">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>
+        </svg>Sign out
+      </button>
+    </form>
+  </div>
+</details>
+<script>
+(() => {
+  const profile = document.getElementById('cf-profile');
+  function dismiss(event) {
+    if (profile.open && !profile.contains(event.target)) profile.open = false;
+  }
+  document.addEventListener('click', dismiss);
+  document.addEventListener('focusin', dismiss);
+  document.addEventListener('keydown', event => {
+    if (profile.open && event.key === 'Escape') {
+      profile.open = false;
+      profile.querySelector('summary').focus();
+    }
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) location.reload();
+  });
+})();
+</script>`;
+var CATALOG_VERSION = createHash("sha256").update(style + menu + CATALOG_STYLE + CATALOG_UI).digest("hex").slice(0, 12);
+var PROFILE_JS = String.raw`
+function withProfile(response, email, hasPasskeys) {
+  const slots = {
+    initial: escapeHtml(email.charAt(0).toUpperCase()),
+    email: escapeHtml(email),
+    passkeys: hasPasskeys ? ${JSON.stringify(passkeys)} : ''
+  };
+  const html = ${JSON.stringify(menu)}.replace(/\{\{(\w+)\}\}/g, (_, key) => slots[key]);
+  response.headers.set('cache-control', 'private, no-store');
+  response.headers.delete('etag');
+  response.headers.delete('last-modified');
+  return new HTMLRewriter()
+    .on('head', {element(el) { el.append(${JSON.stringify(style + CATALOG_STYLE)}, {html:true}); }})
+    .on('header .slogan',{element(el){ el.remove(); }})
+    .on('body',{element(el){
+      el.setAttribute('data-cf-version','${CATALOG_VERSION}');
+      el.append(${JSON.stringify(CATALOG_UI)}, {html:true});
+    }})
+    .on('header .tools', {element(el) { el.append(html, {html:true}); }})
+    .transform(response);
+}
+`;
+
 // src/backends/workers/control-js.ts
 var CONTROL_JS = `
+${CATALOG_ACTIONS}
 // --- the catalog page's on/off switch ---
 const OFF_TAG = 'cloudfact:off';
 const answer = (status, body) => reply(status, JSON.stringify(body), { 'content-type': 'application/json' });
 function controlTargets(env) {
   try {
     const t = JSON.parse(env.CLOUDFACT_CONTROL_TARGETS || '{}');
-    return { workers: Array.isArray(t.workers) ? t.workers : [], tunnels: t.tunnels && typeof t.tunnels === 'object' ? t.tunnels : {} };
+    return { workers: Array.isArray(t.workers) ? t.workers : [], tunnels: t.tunnels && typeof t.tunnels === 'object' ? t.tunnels : {}, manager: t.manager };
   } catch {
     return { workers: [], tunnels: {} };
   }
@@ -21872,17 +23036,36 @@ async function switchTunnel(t, on) {
   if (!res.ok) throw new Error('the tunnel answered HTTP ' + res.status);
   return (await res.json()).on !== false;
 }
+async function manageCatalog(manager, path, body) {
+  const res = await fetch(manager.url + path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { authorization: 'Bearer ' + manager.key, cookie: 'cloudfact_access=' + manager.cookieKey, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(path === '/machines' ? 5000 : path.startsWith('/state') ? 12000 : 120000),
+  });
+  let data;
+  try { data = await res.json(); } catch { throw new Error('The management service did not answer. Try again.'); }
+  if (!res.ok) throw new Error(data.message || data.error || 'HTTP ' + res.status);
+  return data;
+}
 async function control(request, env, url) {
   if (env.CLOUDFACT_CONTROL !== '1' || !env.CLOUDFACT_ACCOUNT_ID || !env.CLOUDFACT_API_TOKEN) return answer(404, { error: 'not_enabled' });
   const origin = request.headers.get('origin');
   if (request.headers.get('x-cloudfact') !== '1' || (origin && origin !== url.origin)) return answer(403, { error: 'forbidden' });
   const targets = controlTargets(env);
   try {
+    if (['/.cloudfact/icon','/.cloudfact/archive','/.cloudfact/machines','/.cloudfact/renew'].includes(url.pathname)) return await catalogAction(request,env,url,targets);
     if (url.pathname === '/.cloudfact/state' && request.method === 'GET') {
-      const deploys = {};
+      const deploys = Object.create(null);
+      const live=url.searchParams.get('live')==='1';
+      const privateWorkers=new Set();
+      let verified=false;
       if (targets.workers.length)
         for (const s of await cfApi(env, 'GET', '/workers/scripts'))
-          if (targets.workers.includes(s.id)) deploys[s.id] = { on: !(s.tags || []).includes(OFF_TAG) };
+          if (targets.workers.includes(s.id)) {
+            deploys[s.id] = { on: !(s.tags || []).includes(OFF_TAG) };
+            if(s.tags?.includes('cloudfact:vis:private'))privateWorkers.add(s.id);
+          }
       await Promise.all(
         Object.entries(targets.tunnels).map(async ([name, t]) => {
           try {
@@ -21892,7 +23075,28 @@ async function control(request, env, url) {
           }
         }),
       );
-      return answer(200, { deploys });
+      if (targets.manager) {
+        try {
+          const state = await manageCatalog(targets.manager, live ? '/state?live=1' : '/state');
+          verified=!!state.links;
+          for (const name of targets.manager.names) {
+            if (!state.names.includes(name)) deploys[name] = { removed: true };
+            else if (live && state.links?.[name]) {
+              const link = catalogLink(name,state.links[name],privateWorkers.has(name));
+              deploys[name] = {...deploys[name],link};
+            }
+          }
+        } catch { /* the account's switches still work if the publishing machine is unreachable */ }
+      }
+      return answer(200, live ? {deploys, verified,checkedAt:Date.now(),catalogVersion:'${CATALOG_VERSION}'} : {deploys});
+    }
+    if (['/.cloudfact/remove', '/.cloudfact/project'].includes(url.pathname) && request.method === 'POST') {
+      let body;
+      try { body = await request.json(); } catch { return answer(400, { error: 'bad_request' }); }
+      if (!body || typeof body.name !== 'string') return answer(400, { error: 'bad_request' });
+      if (!targets.manager || !targets.manager.names.includes(body.name)) return answer(404, { error: 'unknown' });
+      if (url.pathname.endsWith('/remove') && body.confirm !== body.name) return answer(400, { error: 'confirmation_required' });
+      return answer(200, await manageCatalog(targets.manager, url.pathname.replace('/.cloudfact', ''), body));
     }
     if (url.pathname === '/.cloudfact/power' && request.method === 'POST') {
       let body = null;
@@ -22137,13 +23341,13 @@ function recent(session) {
   const age = Date.now()/1000 - session?.authAt;
   return !!session?.sid && age >= 0 && age < 900;
 }
-function keyPage(request, url, session) {
+function keyPage(request, url, session, env) {
   const lang=langOf(request), t=keyLabels[lang];
   const fresh=recent(session);
   const content=fresh ?
     '<ul id="keys" hidden></ul><form id="register"><label for="name">'+t.label+'</label><input id="name" placeholder="'+t.defaultName+'" autocomplete="off" maxlength="64"><button id="add" type="submit">'+t.add+'</button></form>' :
     '<a class="action" href="/.cloudfact/passkeys/confirm">'+t.verify+'</a>';
-  const data={lang,content,site:escapeHtml(siteOf(url)),back:t.back,description:fresh?t.description:t.stale,labels:JSON.stringify(t)};
+  const data={lang,content,site:escapeHtml(siteOf(url,env)),back:t.back,description:fresh?t.description:t.stale,labels:JSON.stringify(t)};
   return reply(200,management.replace(/\{\{(\w+)\}\}/g,(_,k)=>data[k]),LOGIN_HEADERS);
 }
 async function keyRoute(request,env,url){
@@ -22266,7 +23470,7 @@ async function resumeSession(){
   }
   $("#msg").textContent=say.checking;
   try {
-    timeout=AbortSignal.timeout(3500);
+    timeout=AbortSignal.timeout(6500);
     const {challenge,next:active}=await send('/.cloudfact/sso/start',{next});
     if(active) { pending.clear(); location.replace(active); return true; }
     for (const peer of peers) {
@@ -22286,9 +23490,13 @@ async function resumeSession(){
 var SSO_JS = String.raw`
 const SSO_PATH='/.cloudfact/sso/';
 const SSO_COOKIE='__Host-cloudfact_verifier';
-function ssoPeers(env,url){
-  if(!keyEnabled(env) || !env.CLOUDFACT_SSO_PEERS) return [];
-  return env.CLOUDFACT_SSO_PEERS.split(',').filter(peer=>{
+// The sign-in page only learns about providers. A client can request a grant
+// from its catalog, but cannot issue grants to the catalog or another client.
+function ssoPeers(env,url,offer=false){
+  if(!keyEnabled(env)) return [];
+  const extra=offer ? env.CLOUDFACT_SSO_CLIENTS : env.CLOUDFACT_SSO_SOURCES;
+  const origins=[env.CLOUDFACT_SSO_PEERS,extra].filter(Boolean).join(',');
+  return origins.split(',').filter(peer=>{
     try {
       const p=new URL(peer);
       return p.protocol==='https:' && p.origin===peer && p.origin!==url.origin;
@@ -22304,11 +23512,11 @@ async function ssoRegistry(env,origin,action,values) {
   return response.json();
 }
 async function ssoRoute(request,env,url){
-  const peers=ssoPeers(env,url);
   const action=url.pathname.slice(SSO_PATH.length);
+  const offer=action==='offer';
+  const peers=ssoPeers(env,url,offer);
   if(!peers.length || !['start','offer','accept'].includes(action))return reply(404,null);
   const from=request.headers.get('origin');
-  const offer=action==='offer';
   if(offer ? !peers.includes(from) : from!==url.origin)return reply(403,null);
   const headers=offer ? {
     'access-control-allow-origin':from,'access-control-allow-credentials':'true','vary':'Origin',
@@ -22583,7 +23791,7 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 function langOf(request) {
   return /^pt\b/i.test(request.headers.get('accept-language') || '') ? 'pt' : 'en';
 }
-const siteOf = (url) => url.host.split('.')[0];
+const siteOf = (url, env) => env.CLOUDFACT_CATALOG_ADDRESS === url.origin ? 'Cloudfact' : url.host.split('.')[0];
 /** The official way in, through Access's own page. */
 function officialUrl(next, remember) {
   return LOGIN_PATH + '?' + new URLSearchParams({ remember: remember ? '1' : '', next }).toString();
@@ -22599,7 +23807,7 @@ ${SSO_JS}
 function loginPage(request, url, env) {
   const lang = langOf(request);
   const peers=url.pathname===KEYS_PAGE+'/confirm'?[]:ssoPeers(env,url);
-  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url), peers:peers.join(','),
+  const slots = Object.assign({}, TEXT[lang], { lang, site: siteOf(url,env), peers:peers.join(','),
     checking:lang==='pt'?'Verificando sua sessão…':'Checking your session…' });
   const page = PAGE_HTML.replace('{{passkeySection}}', keyEnabled(env) ? PASSKEY_HTML : '');
   const html = page.replace(/\{\{(\w+)\}\}/g, (_, k) => escapeHtml(slots[k] === undefined ? '' : slots[k]));
@@ -22643,7 +23851,7 @@ async function sendCode(env, lang, url, address, code, request) {
     console.log(JSON.stringify({mail:'failed',status:'mail-service'}));
     return false;
   }
-  const payload = { from: env.CLOUDFACT_MAIL_FROM || MAIL_FROM, to: [address], ...loginMessage(lang,url.host,code) };
+  const payload = { from: env.CLOUDFACT_MAIL_FROM || MAIL_FROM, to: [address], ...loginMessage(lang,env.CLOUDFACT_CATALOG_ADDRESS===url.origin?'cloudfact':url.host,code) };
   const headers = { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json', 'user-agent': 'Cloudfact-Login/1.0', 'idempotency-key': 'cloudfact-login-' + request };
   let status = 'network';
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -22775,7 +23983,7 @@ async function enterCode(request, env, url, t, payload) {
   return jsonReply(200, { ok: true, next }, { 'set-cookie': await freshSession(request,env,url,who,remember) });
 }
 /**
- * Access mode, before anything else: { response } answers instead of the site; { renew } lets the request
+ * Access mode, before anything else: { response } answers instead of the site; { email, renew } lets the request
  * through, with a fresh cookie to send back (or null).
  */
 async function signIn(request, env, url, ctx) {
@@ -22830,11 +24038,11 @@ async function signIn(request, env, url, ctx) {
     if(!keyEnabled(env))return {response:reply(404,null)};
     if(request.method!=='GET')return {response:reply(405,null,{allow:'GET'})};
     if(!session||url.pathname!==KEYS_PAGE)return {response:loginPage(request,url,env)};
-    return {response:keyPage(request,url,session)};
+    return {response:keyPage(request,url,session,env)};
   }
   if (session) {
     const stale = session.r === 1 && Math.floor(Date.now() / 1000) - session.iat > RENEW_AFTER;
-    return { renew: stale ? await sessionCookie(env, session.e, true, session) : null };
+    return { email: session.e, renew: stale ? await sessionCookie(env, session.e, true, session) : null };
   }
   if (request.method === 'GET' && (request.headers.get('accept') || '').includes('text/html')) return { response: loginPage(request, url, env) };
   return { response: reply(401, 'cloudfact: not signed in. Open https://' + url.host + '/ to sign in.', { 'content-type': 'text/plain' }) };
@@ -22909,10 +24117,10 @@ var LOGIN_STORE_CONFIG = {
   durable_objects: { bindings: [{ name: "LOGIN", class_name: "CloudfactLogin" }] },
   migrations: [{ tag: "login-v1", new_sqlite_classes: ["CloudfactLogin"] }]
 };
-function loginBindings(passkeys) {
+function loginBindings(passkeys2) {
   return [
     ...LOGIN_STORE_CONFIG.durable_objects.bindings,
-    ...passkeys ? [{ name: "CLOUDFACT_KEYS", class_name: "CloudfactPasskeys", script_name: "cloudfact-passkeys" }] : []
+    ...passkeys2 ? [{ name: "CLOUDFACT_KEYS", class_name: "CloudfactPasskeys", script_name: "cloudfact-passkeys" }] : []
   ];
 }
 
@@ -22983,6 +24191,7 @@ const COOKIE = 'cloudfact_access';
 const GATE_HTML = ${JSON.stringify(GATE_HTML)};
 ${ACCESS_JS}
 ${SESSION_JS}
+${PROFILE_JS}
 ${LOGIN_STORE_JS}
 ${STORE_JS}
 ${CONTROL_JS}
@@ -22999,26 +24208,35 @@ function cookieValue(request) {
   return null;
 }
 
-export default {
+const siteGate = {
   async fetch(request, env, ctx) {
     if (env.CLOUDFACT_ACCESS === '1') {
       if (!env.CLOUDFACT_ACCESS_AUD || !env.CLOUDFACT_ACCESS_TEAM) return reply(503, 'cloudfact: Cloudflare Access not configured for this site yet', { 'content-type': 'text/plain' });
       const url = new URL(request.url);
+      // Old login callbacks, sessions, SSO offers and write operations stay on their own origin.
+      if (env.CLOUDFACT_CATALOG_REDIRECT === '1' && url.origin === env.CLOUDFACT_CATALOG_SOURCE &&
+          (request.method === 'GET' || request.method === 'HEAD') &&
+          ['/', '/index.html', '/.cloudfact/passkeys', '/.cloudfact/passkeys/confirm'].includes(url.pathname)) {
+        return reply(302, null, {location: env.CLOUDFACT_CATALOG_ADDRESS + url.pathname + url.search, 'cache-control': 'no-store'});
+      }
       const gate = await signIn(request, env, url, ctx);
       if (gate.response) return gate.response;
       if (url.pathname === '/.cloudfact/store') return storeRoute(request, env, url);
       if (url.pathname.startsWith('/.cloudfact/')) return control(request, env, url);
+      const catalog = env.CLOUDFACT_CONTROL === '1' && request.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html');
+      // The static file's validators cannot identify a personalized response.
+      if (catalog) {
+        request = new Request(request);
+        request.headers.delete('if-none-match');
+        request.headers.delete('if-modified-since');
+      }
       const res = await env.ASSETS.fetch(request);
       const out = new Response(res.body, res);
       out.headers.set('cache-control', 'private, no-cache');
       out.headers.set('x-robots-tag', 'noindex, nofollow');
       if (gate.renew) out.headers.append('set-cookie', gate.renew);
-      if (keyEnabled(env) && env.CLOUDFACT_CONTROL === '1' && (url.pathname==='/' || url.pathname==='/index.html')
-          && out.headers.get('content-type')?.includes('text/html')) {
-        return new HTMLRewriter().on('header .tools', {element(element) {
-          element.append('<a href="/.cloudfact/passkeys" class="mini" style="text-decoration:none;white-space:nowrap">Passkeys</a>', {html:true});
-        }}).transform(out);
-      }
+      if (catalog && out.status === 200 && out.headers.get('content-type')?.includes('text/html'))
+        return withProfile(out, gate.email, keyEnabled(env));
       return out;
     }
     const key = env.CLOUDFACT_KEY;
@@ -23053,8 +24271,9 @@ export default {
     return out;
   },
 };
+export default siteGate;
 `;
-function wranglerConfig(name, compatibilityDate, passkeys = false) {
+function wranglerConfig(name, compatibilityDate, passkeys2 = false) {
   return JSON.stringify(
     {
       name,
@@ -23064,7 +24283,7 @@ function wranglerConfig(name, compatibilityDate, passkeys = false) {
       preview_urls: false,
       assets: { directory: "../site", binding: "ASSETS", run_worker_first: true },
       ratelimits: [{ name: "SESSION_LIMIT", namespace_id: "1001", simple: { limit: 10, period: 60 } }],
-      durable_objects: { bindings: [...loginBindings(passkeys), STORE_CONFIG.binding] },
+      durable_objects: { bindings: [...loginBindings(passkeys2), STORE_CONFIG.binding] },
       migrations: [...LOGIN_STORE_CONFIG.migrations, STORE_CONFIG.migration]
     },
     null,
@@ -23073,18 +24292,68 @@ function wranglerConfig(name, compatibilityDate, passkeys = false) {
 }
 
 // src/backends/workers/account.ts
-import fs6 from "fs";
-import path5 from "path";
-function accountWorker(origin, source, config2, directory) {
-  if (!directory?.origins?.includes(origin)) return { source, config: config2 };
+import fs7 from "fs";
+import path6 from "path";
+var CATALOG_ENTRY = String.raw`
+import { WorkerEntrypoint as CatalogBase } from 'cloudflare:workers';
+export class CloudfactCatalog extends CatalogBase {
+  async fetch(request) {
+    const e = this.env;
+    const url = new URL(request.url);
+    if (url.origin !== e.CLOUDFACT_CATALOG_ADDRESS || e.CLOUDFACT_ACCESS !== '1' ||
+        !e.CLOUDFACT_CATALOG_AUD || e.CLOUDFACT_CATALOG_AUD === e.CLOUDFACT_ACCESS_AUD ||
+        !e.CLOUDFACT_SESSION_SECRET || !allowedEmails(e).length || !keyEnabled(e)) return reply(503,null);
+    const env = { ...e, CLOUDFACT_ACCESS_AUD: e.CLOUDFACT_CATALOG_AUD };
+    const response = await siteGate.fetch(request, env, this.ctx);
+    if (request.method !== 'GET' || !['/', '/index.html'].includes(url.pathname)) return response;
+    // Verify which catalog build the alias serves even when a probe lands on the sign-in screen.
+    const page = new Response(response.body, response);
+    page.headers.set('x-cloudfact-catalog-version', '${CATALOG_VERSION}');
+    return page;
+  }
+}
+`;
+function accountWorker(origin, source, config2, directory2) {
+  if (!directory2?.origins?.includes(origin)) return { source, config: config2 };
   const settings = JSON.parse(config2);
-  const members = new Set(directory.origins);
+  const members = new Set(directory2.origins);
   const valid = (site) => members.has(site) && /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(site) && new URL(site).origin === site;
-  const peers = new Set(directory.sso ?? []);
+  const peers = new Set(directory2.sso ?? []);
   if (!Array.from(peers).every(valid)) throw Error("SSO requires registered HTTPS origins");
   const vars = { ...settings.vars };
+  const catalog2 = directory2.catalog;
+  const clients = new Set(catalog2?.clients === "registered" ? [] : catalog2?.clients);
+  if (catalog2?.clients === "registered") {
+    for (const site of members) {
+      if (!directory2.rpID || !valid(site) || !new URL(site).hostname.endsWith("." + directory2.rpID))
+        throw Error("Catalog sign-in requires exact HTTPS origins under the registered RP ID");
+      if (!peers.has(site)) clients.add(site);
+    }
+  }
+  const hasKeys = settings.durable_objects?.bindings?.some((item) => item.name === "CLOUDFACT_KEYS");
+  if (catalog2 && clients.size) {
+    const providers = [catalog2.address, catalog2.source];
+    if (!catalog2.audience || catalog2.address === catalog2.source || !providers.every((site) => peers.has(site) && valid(site)) || !Array.from(clients).every((site) => valid(site) && !peers.has(site)))
+      throw Error("Catalog clients must be registered separately from trusted sign-in providers");
+    if (clients.has(origin)) {
+      if (!hasKeys) throw Error("Catalog sign-in requires the account registry binding");
+      vars.CLOUDFACT_SSO_SOURCES = providers.join(",");
+    }
+    if (catalog2.source === origin) vars.CLOUDFACT_SSO_CLIENTS = [...clients].join(",");
+  }
   if (peers.delete(origin) && peers.size) vars.CLOUDFACT_SSO_PEERS = [...peers].join(",");
-  const mail = directory.mail;
+  if (catalog2?.source === origin) {
+    const { address, audience } = catalog2;
+    if (!settings.assets?.run_worker_first || !valid(address) || !peers.has(address) || !directory2.sso?.includes(origin) || !audience || address === origin || !hasKeys)
+      throw Error("Catalog address requires a private catalog, its Access audience and two registered SSO origins");
+    vars.CLOUDFACT_SSO_PEERS = directory2.sso.join(",");
+    vars.CLOUDFACT_CATALOG_SOURCE = origin;
+    vars.CLOUDFACT_CATALOG_ADDRESS = address;
+    vars.CLOUDFACT_CATALOG_AUD = audience;
+    vars.CLOUDFACT_CATALOG_REDIRECT = "1";
+    source += CATALOG_ENTRY;
+  }
+  const mail = directory2.mail;
   if (mail && (origin === mail.origin || mail.clients.includes(origin))) {
     if (!valid(mail.origin) || !mail.clients.every(valid) || mail.clients.includes(mail.origin))
       throw Error("Invalid Cloudfact mail group");
@@ -23102,12 +24371,24 @@ function accountWorker(origin, source, config2, directory) {
   if (Object.keys(vars).length) settings.vars = vars;
   return { source, config: JSON.stringify(settings, null, 2) };
 }
+function accountDirectory(home = HOME) {
+  const file = path6.join(home, "passkeys.json");
+  if (!fs7.existsSync(file)) return;
+  const registry2 = JSON.parse(fs7.readFileSync(file, "utf8"));
+  const clients = path6.join(home, "catalog-clients.json");
+  if (fs7.existsSync(clients)) {
+    const entries = JSON.parse(fs7.readFileSync(clients, "utf8"));
+    if (!registry2.catalog || entries !== "registered" && (!Array.isArray(entries) || !entries.every((item) => typeof item === "string")))
+      throw Error('Catalog clients require a configured catalog and either "registered" or an array of HTTPS origins');
+    registry2.catalog.clients = entries;
+  }
+  return registry2;
+}
 function writeAccountWorker(dir, app, source, config2) {
-  const file = path5.join(HOME, "passkeys.json");
-  const registry2 = app.passkeys && fs6.existsSync(file) ? JSON.parse(fs6.readFileSync(file, "utf8")) : void 0;
+  const registry2 = app.passkeys ? accountDirectory() : void 0;
   const worker = accountWorker("https://" + app.domain, source, config2, registry2);
-  fs6.writeFileSync(path5.join(dir, "index.js"), worker.source);
-  fs6.writeFileSync(path5.join(dir, "wrangler.jsonc"), worker.config);
+  fs7.writeFileSync(path6.join(dir, "index.js"), worker.source);
+  fs7.writeFileSync(path6.join(dir, "wrangler.jsonc"), worker.config);
 }
 
 // src/backends/workers/proxy-worker.ts
@@ -23156,7 +24437,7 @@ export default {
   },
 };
 `;
-function proxyWranglerConfig(name, compatibilityDate, passkeys = false) {
+function proxyWranglerConfig(name, compatibilityDate, passkeys2 = false) {
   return JSON.stringify(
     {
       name,
@@ -23165,7 +24446,7 @@ function proxyWranglerConfig(name, compatibilityDate, passkeys = false) {
       workers_dev: true,
       preview_urls: false,
       ratelimits: [{ name: "SESSION_LIMIT", namespace_id: "1001", simple: { limit: 10, period: 60 } }],
-      durable_objects: { bindings: loginBindings(passkeys) },
+      durable_objects: { bindings: loginBindings(passkeys2) },
       migrations: LOGIN_STORE_CONFIG.migrations
     },
     null,
@@ -23174,14 +24455,14 @@ function proxyWranglerConfig(name, compatibilityDate, passkeys = false) {
 }
 
 // src/services/access.ts
-import fs7 from "fs";
-import path6 from "path";
+import fs8 from "fs";
+import path7 from "path";
 var API = "https://api.cloudflare.com/client/v4";
 var ACCESS_TOKEN_HELP = 'Cloudflare Access needs an API token (the browser login has no Access scopes). Create one at https://dash.cloudflare.com/profile/api-tokens \u2192 Create Token \u2192 template "Edit Cloudflare Workers" \u2192 add permissions "Access: Apps and Policies \u2014 Edit" and "Access: Organizations, Identity Providers, and Groups \u2014 Edit" \u2192 then run: cloudfact login --token <token>';
 function apiClient(token, fetchImpl = fetch) {
   return {
-    async request(method, path12, body) {
-      const res = await fetchImpl(API + path12, {
+    async request(method, path16, body) {
+      const res = await fetchImpl(API + path16, {
         method,
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: body === void 0 ? void 0 : JSON.stringify(body)
@@ -23193,7 +24474,7 @@ function apiClient(token, fetchImpl = fetch) {
       }
       if (!res.ok || env?.success === false) {
         const msg = env?.errors?.map((e) => `${e.code}: ${e.message}`).join("; ") || `HTTP ${res.status}`;
-        throw new Error(`Cloudflare API ${method} ${path12} failed \u2014 ${msg}`);
+        throw new Error(`Cloudflare API ${method} ${path16} failed \u2014 ${msg}`);
       }
       return env.result;
     }
@@ -23226,9 +24507,9 @@ async function ensureOrganization(ctx, teamName) {
   return authDomain;
 }
 function hasRegistry(domain) {
-  const file = path6.join(HOME, "passkeys.json");
-  if (!fs7.existsSync(file)) return false;
-  const config2 = JSON.parse(fs7.readFileSync(file, "utf8"));
+  const file = path7.join(HOME, "passkeys.json");
+  if (!fs8.existsSync(file)) return false;
+  const config2 = JSON.parse(fs8.readFileSync(file, "utf8"));
   return Array.isArray(config2.origins) && config2.origins.includes("https://" + domain);
 }
 async function loginProviders(ctx) {
@@ -23252,19 +24533,19 @@ async function upsertAccessApp(ctx, opts) {
   const existing = apps.find((a) => a.domain === domain) ?? apps.find((a) => a.domain === opts.domain);
   const allowed = existing?.allowed_idps;
   const methods = allowed?.length ? providers.filter((p) => allowed.includes(p.id)) : providers;
-  const passkeys = hasRegistry(opts.domain);
+  const passkeys2 = hasRegistry(opts.domain);
   const body = {
     name: `cloudfact: ${opts.name}`,
     domain,
     type: "self_hosted",
     session_duration: opts.sessionDuration ?? "24h",
     ...allowed?.length ? { allowed_idps: allowed } : {},
-    auto_redirect_to_identity: !passkeys && methods.length === 1 && methods[0].type !== "passkeys",
+    auto_redirect_to_identity: !passkeys2 && methods.length === 1 && methods[0].type !== "passkeys",
     app_launcher_visible: false,
     policies: [{ name: "cloudfact allow list", decision: "allow", include: emails.map((email2) => ({ email: { email: email2 } })) }]
   };
   const app = existing ? await ctx.client.request("PUT", `${base}/${existing.id}`, body) : await ctx.client.request("POST", base, body);
-  return { appId: app.id, aud: app.aud, domain: opts.domain, emails, teamDomain, ...passkeys ? { passkeys } : {} };
+  return { appId: app.id, aud: app.aud, domain: opts.domain, emails, teamDomain, ...passkeys2 ? { passkeys: passkeys2 } : {} };
 }
 async function workersSubdomain(ctx) {
   const r = await ctx.client.request("GET", `/accounts/${ctx.accountId}/workers/subdomain`);
@@ -23288,6 +24569,9 @@ function accessVars(app) {
 async function deleteAccessApp(ctx, appId) {
   await ctx.client.request("DELETE", `/accounts/${ctx.accountId}/access/apps/${appId}`);
 }
+
+// src/services/catalog.ts
+import path8 from "path";
 
 // src/services/local-tunnels.ts
 var FIRST_METRICS_PORT = 20241;
@@ -23340,6 +24624,7 @@ var PROJECT_TAG = "cloudfact:project:";
 var VIS_TAG = "cloudfact:vis:";
 var CATALOG_TAG = "cloudfact:catalog";
 var KIND_TAG = "cloudfact:kind:";
+var SIZE_TAG = "cloudfact:size:";
 var OFF_TAG = "cloudfact:off";
 function projectTag(project) {
   return PROJECT_TAG + slugProject(project);
@@ -23354,9 +24639,10 @@ function tagsFor(opts = {}) {
   if (opts.kind) tags.push(KIND_TAG + opts.kind);
   if (opts.catalog) tags.push(CATALOG_TAG);
   if (opts.off) tags.push(OFF_TAG);
+  if (typeof opts.bytes === "number" && Number.isFinite(opts.bytes) && opts.bytes >= 0) tags.push(SIZE_TAG + Math.round(opts.bytes));
   return tags;
 }
-var tagValue = (tags, prefix) => (tags ?? []).find((t) => t.startsWith(prefix))?.slice(prefix.length) || null;
+var tagValue = (tags, prefix2) => (tags ?? []).find((t) => t.startsWith(prefix2))?.slice(prefix2.length) || null;
 function projectFromTags(tags) {
   const t = (tags ?? []).find((x) => x.startsWith(PROJECT_TAG));
   return t ? t.slice(PROJECT_TAG.length) || null : null;
@@ -23368,8 +24654,8 @@ function bearer(cfg = readConfig()) {
   if (oauth) return { token: oauth, accountId: creds?.accountId ?? cfg.cloudflareAccountId ?? null };
   return null;
 }
-async function api(token, method, path12, body, fetchImpl = fetch) {
-  const res = await fetchImpl(API2 + path12, {
+async function api(token, method, path16, body, fetchImpl = fetch) {
+  const res = await fetchImpl(API2 + path16, {
     method,
     headers: { Authorization: `Bearer ${token}`, ...body === void 0 ? {} : { "Content-Type": "application/json" } },
     body: body === void 0 ? void 0 : JSON.stringify(body)
@@ -23381,7 +24667,7 @@ async function api(token, method, path12, body, fetchImpl = fetch) {
   }
   if (!res.ok || env?.success === false) {
     const msg = env?.errors?.map((e) => `${e.code}: ${e.message}`).join("; ") || `HTTP ${res.status}`;
-    throw new Error(`Cloudflare API ${method} ${path12} failed \u2014 ${msg}`);
+    throw new Error(`Cloudflare API ${method} ${path16} failed \u2014 ${msg}`);
   }
   return env.result;
 }
@@ -23397,6 +24683,20 @@ function visibilityOf(s) {
 function kindOf(s) {
   return s.mode === "proxy" ? "app" : "static";
 }
+function localBytes(s) {
+  if (s.mode === "proxy") return null;
+  if (typeof s.bytes === "number") return s.bytes;
+  if (s.backend === "workers") return pathBytes(path8.join(deployDir(s.name), "site"));
+  return pathBytes(s.mode === "file" ? s.file : s.root);
+}
+function originOf(s) {
+  if (s.backend !== "tunnel") return "cloudflare";
+  return s.ssh ? "ssh" : "vm";
+}
+var sizeFromTags = (tags) => {
+  const n = Number(tagValue(tags, SIZE_TAG));
+  return tagValue(tags, SIZE_TAG) !== null && Number.isFinite(n) && n >= 0 ? n : null;
+};
 async function catalog(opts = {}) {
   const cfg = readConfig();
   const b = bearer(cfg);
@@ -23422,19 +24722,23 @@ async function catalog(opts = {}) {
     if (!(s.tags ?? []).includes(TAG)) continue;
     const url = subdomain ? `https://${s.id}.${subdomain}.workers.dev` : null;
     const state = local.get(s.id);
-    const host = url ? new URL(url).host : null;
-    const app = host ? apps.find((a) => a.domain === host + LOGIN_PATH) ?? apps.find((a) => a.domain === host) : void 0;
+    const host2 = url ? new URL(url).host : null;
+    const app = host2 ? apps.find((a) => a.domain === host2 + LOGIN_PATH) ?? apps.find((a) => a.domain === host2) : void 0;
     const visibility = tagValue(s.tags, VIS_TAG) ?? (state ? visibilityOf(state) : app ? "access" : "public");
+    const kind = tagValue(s.tags, KIND_TAG) ?? (state ? kindOf(state) : s.has_assets ? "static" : "app");
     entries.push({
       name: s.id,
       project: projectFromTags(s.tags) ?? state?.project ?? null,
-      url,
+      url: url && visibility === "access" && s.tags?.includes(CATALOG_TAG) ? catalogAddress(url) : url,
       inAccount: true,
       local: Boolean(state),
       access: app ? { emails: state?.access?.emails ?? [], appId: app.id } : null,
       visibility,
-      kind: tagValue(s.tags, KIND_TAG) ?? (state ? kindOf(state) : s.has_assets ? "static" : "app"),
+      kind,
       hasAssets: Boolean(s.has_assets),
+      bytes: kind === "app" ? null : sizeFromTags(s.tags) ?? (state ? localBytes(state) : null),
+      // without a local record, a Worker with no files of its own is the sign-in front of a tunnel elsewhere
+      origin: state ? originOf(state) : kind === "app" && !s.has_assets ? "vm" : "cloudflare",
       createdAt: s.created_on ?? null,
       modifiedAt: s.modified_on ?? null,
       backend: state?.backend ?? "workers",
@@ -23455,6 +24759,8 @@ async function catalog(opts = {}) {
       visibility: visibilityOf(s),
       kind: kindOf(s),
       hasAssets: s.mode !== "proxy",
+      bytes: localBytes(s),
+      origin: originOf(s),
       createdAt: s.startedAt ?? null,
       modifiedAt: s.urlAt ?? s.startedAt ?? null,
       backend: "tunnel",
@@ -23465,6 +24771,7 @@ async function catalog(opts = {}) {
   }
   if (opts.scanLocal !== false) {
     const known = /* @__PURE__ */ new Set();
+    for (const s of listDeploys({ includeInternal: true })) if (s.internal && s.url) known.add(s.url);
     for (const e of entries) if (e.url) known.add(e.url);
     for (const s of local.values()) {
       if (s.url) known.add(s.url);
@@ -23482,6 +24789,8 @@ async function catalog(opts = {}) {
         visibility: t.gated ? "private" : t.challenges ? "app-login" : "public",
         kind: "app",
         hasAssets: false,
+        bytes: null,
+        origin: "vm",
         createdAt: null,
         modifiedAt: null,
         backend: "tunnel",
@@ -23494,12 +24803,12 @@ async function catalog(opts = {}) {
   const wanted = opts.project ? slugProject(opts.project) : null;
   const kept = wanted ? entries.filter((e) => (e.project ?? "") === wanted) : entries;
   kept.sort((a, b2) => (b2.modifiedAt ?? "").localeCompare(a.modifiedAt ?? "") || a.name.localeCompare(b2.name));
-  const names = [...new Set(kept.map((e) => e.project ?? ""))].sort();
+  const names2 = [...new Set(kept.map((e) => e.project ?? ""))].sort();
   return {
     accountId: b.accountId,
     accountName: cfg.cloudflareAccountName ?? null,
     subdomain,
-    projects: names.map((p) => ({ project: p || null, deploys: kept.filter((e) => (e.project ?? "") === p) }))
+    projects: names2.map((p) => ({ project: p || null, deploys: kept.filter((e) => (e.project ?? "") === p) }))
   };
 }
 async function publishedCatalogName(fetchImpl) {
@@ -23534,7 +24843,7 @@ async function setProject(name, project, fetchImpl) {
     b.token,
     "PUT",
     `/accounts/${b.accountId}/workers/scripts/${encodeURIComponent(name)}/tags`,
-    tagsFor({ project, visibility: current.visibility, kind: current.kind, off: current.off }),
+    tagsFor({ project, visibility: current.visibility, kind: current.kind, off: current.off, bytes: current.bytes }),
     fetchImpl
   );
   const found = (await catalog({ fetchImpl })).projects.flatMap((p) => p.deploys).find((d) => d.name === name);
@@ -23562,28 +24871,28 @@ function sessionSecret(name) {
   return secret;
 }
 function deployWithSecrets(args, values, opts) {
-  const file = path7.join(opts.cwd, ".deploy-secrets.json");
-  fs8.writeFileSync(file, JSON.stringify(values), { mode: 384 });
+  const file = path9.join(opts.cwd, ".deploy-secrets.json");
+  fs9.writeFileSync(file, JSON.stringify(values), { mode: 384 });
   try {
     return runWrangler([...args, "--secrets-file", file], opts);
   } finally {
-    fs8.rmSync(file, { force: true });
+    fs9.rmSync(file, { force: true });
   }
 }
 function stageDir(src, dst) {
-  fs8.rmSync(dst, { recursive: true, force: true });
-  fs8.mkdirSync(dst, { recursive: true });
+  fs9.rmSync(dst, { recursive: true, force: true });
+  fs9.mkdirSync(dst, { recursive: true });
   let count = 0;
   const walk = (from, to) => {
-    for (const entry of fs8.readdirSync(from, { withFileTypes: true })) {
+    for (const entry of fs9.readdirSync(from, { withFileTypes: true })) {
       if (entry.name.startsWith(".") || entry.name === "node_modules" || entry.isSymbolicLink()) continue;
-      const a = path7.join(from, entry.name);
-      const b = path7.join(to, entry.name);
+      const a = path9.join(from, entry.name);
+      const b = path9.join(to, entry.name);
       if (entry.isDirectory()) {
-        fs8.mkdirSync(b);
+        fs9.mkdirSync(b);
         walk(a, b);
       } else if (entry.isFile()) {
-        fs8.copyFileSync(a, b);
+        fs9.copyFileSync(a, b);
         count += 1;
       }
     }
@@ -23601,14 +24910,14 @@ async function deployWorkers(t) {
   }
   if (t.store && !t.private && !t.access?.length) throw new Error("--store needs a gate in front of the page: drop --public");
   const dir = deployDir(t.name);
-  const site = path7.join(dir, "site");
-  const cwd = path7.join(dir, "empty");
-  fs8.mkdirSync(cwd, { recursive: true, mode: 448 });
+  const site = path9.join(dir, "site");
+  const cwd = path9.join(dir, "empty");
+  fs9.mkdirSync(cwd, { recursive: true, mode: 448 });
   let files;
   if (t.mode === "file") {
-    fs8.rmSync(site, { recursive: true, force: true });
-    fs8.mkdirSync(site, { recursive: true });
-    fs8.copyFileSync(t.file, path7.join(site, "index.html"));
+    fs9.rmSync(site, { recursive: true, force: true });
+    fs9.mkdirSync(site, { recursive: true });
+    fs9.copyFileSync(t.file, path9.join(site, "index.html"));
     files = 1;
   } else {
     files = stageDir(t.root, site);
@@ -23624,17 +24933,18 @@ async function deployWorkers(t) {
     file: t.file,
     status: "deploying",
     startedAt: prev?.startedAt ?? (/* @__PURE__ */ new Date()).toISOString(),
-    files
+    files,
+    bytes: pathBytes(site) ?? void 0
   });
   const compatibilityDate = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-  const logFile = path7.join(dir, "wrangler.log");
+  const logFile = path9.join(dir, "wrangler.log");
   let r;
   let access = null;
   const accessCtx = t.access?.length ? accessContext(cfg) : null;
   const control = accessCtx ? t.control ?? null : null;
   const deployAccessWorker = (app) => {
-    const workerDir = path7.join(dir, "worker");
-    const args = ["deploy", "--config", path7.join(workerDir, "wrangler.jsonc"), ...accessVars(app)];
+    const workerDir = path9.join(dir, "worker");
+    const args = ["deploy", "--config", path9.join(workerDir, "wrangler.jsonc"), ...accessVars(app)];
     writeAccountWorker(workerDir, app, WORKER_SOURCE, wranglerConfig(t.name, compatibilityDate, app.passkeys));
     const values = { CLOUDFACT_SESSION_SECRET: sessionSecret(t.name) };
     if (control) {
@@ -23648,17 +24958,17 @@ async function deployWorkers(t) {
   if (accessCtx) {
     const domain = `${t.name}.${await workersSubdomain(accessCtx)}.workers.dev`;
     access = await upsertAccessApp(accessCtx, { name: t.name, domain, emails: t.access });
-    const workerDir = path7.join(dir, "worker");
-    fs8.mkdirSync(workerDir, { recursive: true, mode: 448 });
+    const workerDir = path9.join(dir, "worker");
+    fs9.mkdirSync(workerDir, { recursive: true, mode: 448 });
     r = deployAccessWorker(access);
   } else if (t.private) {
-    const workerDir = path7.join(dir, "worker");
-    fs8.mkdirSync(workerDir, { recursive: true, mode: 448 });
-    fs8.writeFileSync(path7.join(workerDir, "index.js"), WORKER_SOURCE);
-    fs8.writeFileSync(path7.join(workerDir, "wrangler.jsonc"), wranglerConfig(t.name, compatibilityDate));
+    const workerDir = path9.join(dir, "worker");
+    fs9.mkdirSync(workerDir, { recursive: true, mode: 448 });
+    fs9.writeFileSync(path9.join(workerDir, "index.js"), WORKER_SOURCE);
+    fs9.writeFileSync(path9.join(workerDir, "wrangler.jsonc"), wranglerConfig(t.name, compatibilityDate));
     const vars = t.keyExpiresAt ? ["--var", `CLOUDFACT_KEY_EXPIRES:${t.keyExpiresAt}`] : [];
     if (t.store) vars.push("--var", "CLOUDFACT_STORE:1");
-    r = runWrangler(["deploy", "--config", path7.join(workerDir, "wrangler.jsonc"), ...vars], { cfg, creds, cwd: workerDir, logFile });
+    r = runWrangler(["deploy", "--config", path9.join(workerDir, "wrangler.jsonc"), ...vars], { cfg, creds, cwd: workerDir, logFile });
     if (r.status === 0) {
       const s = putSecret(t.name, "CLOUDFACT_KEY", t.key, { cwd: workerDir, logFile });
       if (s.status !== 0) r = { status: s.status, text: `${r.text}
@@ -23696,7 +25006,8 @@ ${again.text.slice(-1500)}`);
     await tagWorker(t.name, {
       project: t.project ?? null,
       visibility: accessCtx ? "access" : t.private ? "private" : "public",
-      kind: t.mode === "proxy" ? "app" : "static"
+      kind: t.mode === "proxy" ? "app" : "static",
+      bytes: readState(t.name)?.bytes ?? null
     });
   } catch {
   }
@@ -23707,6 +25018,7 @@ ${again.text.slice(-1500)}`);
     url,
     key: t.private && !accessCtx ? t.key : null,
     keyExpiresAt: t.private && !accessCtx ? t.keyExpiresAt ?? null : null,
+    linkLifetimeMs: t.private && !accessCtx ? t.linkLifetimeMs : void 0,
     privateUrl: t.private && !accessCtx && url ? `${url}/#key=${t.key}` : null,
     access,
     project: t.project ?? null,
@@ -23717,6 +25029,7 @@ ${again.text.slice(-1500)}`);
     error: null
   };
   writeState(t.name, state);
+  if (!control && (access || t.private)) await restoreFavicon(t.name);
   return { ...summarize(state), reused: false };
 }
 function putSecret(name, secretName, value, opts) {
@@ -23724,18 +25037,18 @@ function putSecret(name, secretName, value, opts) {
 }
 function rotateWorkersKey(name, key, keyExpiresAt) {
   const dir = deployDir(name);
-  const workerDir = path7.join(dir, "worker");
-  if (!fs8.existsSync(path7.join(workerDir, "wrangler.jsonc")))
+  const workerDir = path9.join(dir, "worker");
+  if (!fs9.existsSync(path9.join(workerDir, "wrangler.jsonc")))
     throw new Error("this Workers deploy is public; redeploy it without --public to make it private");
-  const s = putSecret(name, "CLOUDFACT_KEY", key, { cwd: workerDir, logFile: path7.join(dir, "wrangler.log") });
+  const s = putSecret(name, "CLOUDFACT_KEY", key, { cwd: workerDir, logFile: path9.join(dir, "wrangler.log") });
   if (s.status !== 0) throw new Error(`wrangler secret put failed:
 ${s.text.slice(-800)}`);
   if (keyExpiresAt !== void 0) {
     const vars = keyExpiresAt ? ["--var", `CLOUDFACT_KEY_EXPIRES:${keyExpiresAt}`] : [];
     if (readState(name)?.store) vars.push("--var", "CLOUDFACT_STORE:1");
-    const r = runWrangler(["deploy", "--config", path7.join(workerDir, "wrangler.jsonc"), ...vars], {
+    const r = runWrangler(["deploy", "--config", path9.join(workerDir, "wrangler.jsonc"), ...vars], {
       cwd: workerDir,
-      logFile: path7.join(dir, "wrangler.log")
+      logFile: path9.join(dir, "wrangler.log")
     });
     if (r.status !== 0) throw new Error(`wrangler deploy failed:
 ${r.text.slice(-800)}`);
@@ -23752,7 +25065,7 @@ async function deleteWorker(name) {
       notes.push(`failed to delete access app: ${e.message}`);
     }
   }
-  const r = runWrangler(["delete", "--name", name, "--force"], { cwd: path7.join(deployDir(name), "empty") });
+  const r = runWrangler(["delete", "--name", name, "--force"], { cwd: path9.join(deployDir(name), "empty") });
   notes.unshift(r.status === 0 ? "worker deleted" : `failed to delete worker: ${r.text.slice(-400)}`);
   return notes.join("; ");
 }
@@ -23762,11 +25075,11 @@ async function deployAccessProxy(t) {
   if (!creds) throw new Error("--access needs a Cloudflare sign-in: `cloudfact login --token <token>`");
   const ctx = accessContext(cfg);
   const dir = deployDir(t.name);
-  const workerDir = path7.join(dir, "worker");
-  fs8.mkdirSync(workerDir, { recursive: true, mode: 448 });
+  const workerDir = path9.join(dir, "worker");
+  fs9.mkdirSync(workerDir, { recursive: true, mode: 448 });
   const compatibilityDate = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-  const logFile = path7.join(dir, "wrangler.log");
-  const config2 = path7.join(workerDir, "wrangler.jsonc");
+  const logFile = path9.join(dir, "wrangler.log");
+  const config2 = path9.join(workerDir, "wrangler.jsonc");
   const secrets = { CLOUDFACT_SESSION_SECRET: sessionSecret(t.name) };
   if (t.originKey) secrets.CLOUDFACT_ORIGIN_KEY = t.originKey;
   const deployOnce = (a) => {
@@ -23795,6 +25108,7 @@ ${r.text.slice(-800)}`);
     if (r.status !== 0) throw new Error(`wrangler deploy failed:
 ${r.text.slice(-1500)}`);
   }
+  await restoreFavicon(t.name);
   return { url, access };
 }
 
@@ -23811,6 +25125,113 @@ function expiryFrom(duration3, now = Date.now()) {
   return duration3 ? new Date(now + parseDuration(duration3)).toISOString() : null;
 }
 
+// src/services/machines.ts
+import fs11 from "fs";
+import os3 from "os";
+import path11 from "path";
+
+// src/services/catalog-icons.ts
+import fs10 from "fs";
+import path10 from "path";
+var iconBytes = 64 * 1024;
+
+// src/services/machines.ts
+var preference = (home) => path11.join(home, "default-machine.json");
+function host(s) {
+  const name = s.ssh?.destination.split("@").pop() ?? "";
+  return /^[a-z0-9][a-z0-9._:-]{0,200}$/i.test(name) ? name : "ssh-" + s.name;
+}
+function machineId(s) {
+  return s.ssh ? "ssh:" + host(s).toLowerCase() + ":" + (s.ssh.port || 22) : "vm";
+}
+function connected(s) {
+  if (s.status !== "running" || !s.forwardPort || !s.sshPid || s.sshPid < 1 || !alive(s.sshPid)) return false;
+  if (process.platform === "linux") {
+    try {
+      return fs11.readFileSync("/proc/" + s.sshPid + "/comm", "utf8").trim() === "ssh";
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+function preferred(home) {
+  if (!fs11.existsSync(preference(home))) return null;
+  const { id } = JSON.parse(fs11.readFileSync(preference(home), "utf8"));
+  if (id === null || id === "vm" || typeof id === "string" && id.startsWith("ssh:")) return id;
+  throw Error("Invalid Cloudfact machine preference");
+}
+function preferredSsh(rows = listDeploys, home = HOME) {
+  const id = preferred(home);
+  if (!id || id === "vm") return null;
+  const active2 = rows().filter((s) => s.backend === "tunnel" && !s.internal && s.ssh && machineId(s) === id && connected(s));
+  if (!active2.length) throw Error("The default SSH machine is disconnected. Check Machines or use an explicit target.");
+  if (new Set(active2.map((s) => JSON.stringify(s.ssh))).size > 1) throw Error("Multiple SSH accounts match. Use an explicit SSH target.");
+  return active2[0].ssh;
+}
+function appOrigin(name) {
+  const previous = name ? readState(name) : null;
+  if (previous?.mode === "proxy") return previous.ssh ?? null;
+  return preferredSsh();
+}
+
+// src/services/gallery-filters.ts
+function matchesCloudfact(row, filters, now = Date.now()) {
+  const query = filters.query.trim().toLowerCase();
+  const name = filters.name.trim().toLowerCase();
+  if (query && !row.search.toLowerCase().includes(query)) return false;
+  if (name && !row.name.toLowerCase().includes(name)) return false;
+  if (filters.project !== "*" && (row.project ?? "") !== filters.project) return false;
+  if (filters.visibility !== "*" && row.visibility !== filters.visibility) return false;
+  if (filters.kind !== "*" && row.kind !== filters.kind) return false;
+  if (filters.origin && filters.origin !== "*" && row.origin !== filters.origin) return false;
+  if (filters.size && filters.size !== "*") {
+    const bytes = typeof row.bytes === "number" && Number.isFinite(row.bytes) ? row.bytes : null;
+    if (filters.size === "none") {
+      if (bytes !== null) return false;
+    } else {
+      const MB = 1024 * 1024;
+      if (bytes === null) return false;
+      if (filters.size === "small" && bytes >= MB) return false;
+      if (filters.size === "medium" && (bytes < MB || bytes > 10 * MB)) return false;
+      if (filters.size === "large" && bytes <= 10 * MB) return false;
+    }
+  }
+  if (filters.modified !== "*") {
+    const time3 = row.modifiedAt ? Date.parse(row.modifiedAt) : NaN;
+    if (filters.modified === "none") return !Number.isFinite(time3);
+    const windows = { day: 864e5, week: 7 * 864e5, month: 30 * 864e5 };
+    const window = windows[filters.modified];
+    if (!window || !Number.isFinite(time3) || time3 > now || now - time3 > window) return false;
+  }
+  return true;
+}
+function compareCloudfacts(a, b, key, descending) {
+  let result = 0;
+  if (key === "modified") {
+    const at = a.modifiedAt ? Date.parse(a.modifiedAt) : NaN;
+    const bt = b.modifiedAt ? Date.parse(b.modifiedAt) : NaN;
+    if (Number.isFinite(at) !== Number.isFinite(bt)) return Number.isFinite(at) ? -1 : 1;
+    if (Number.isFinite(at)) result = at - bt;
+  } else if (key === "size") {
+    const as = typeof a.bytes === "number" && Number.isFinite(a.bytes) ? a.bytes : null;
+    const bs = typeof b.bytes === "number" && Number.isFinite(b.bytes) ? b.bytes : null;
+    if (as === null !== (bs === null)) return as === null ? 1 : -1;
+    if (as !== null && bs !== null) result = as - bs;
+  } else {
+    const value = (row) => {
+      if (key === "project") return row.project || "Sem projeto";
+      if (key === "visibility") return row.visibilityLabel ?? row.visibility;
+      if (key === "kind") return row.kindLabel ?? row.kind;
+      if (key === "origin") return row.originLabel ?? row.origin ?? "";
+      return row.name;
+    };
+    result = value(a).localeCompare(value(b), void 0, { numeric: true, sensitivity: "base" });
+  }
+  if (result) return descending ? -result : result;
+  return a.name.localeCompare(b.name, void 0, { numeric: true, sensitivity: "base" });
+}
+
 // src/services/gallery.ts
 var STYLE = `
 @font-face{font-family:'CloudFacts Sans';src:url('./CloudFactsSans-Regular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
@@ -23818,6 +25239,7 @@ var STYLE = `
 /* CloudFacts Sans ships weights 400 and 500 only: anything heavier is faked by the browser */
 :root{--ink:#f4f4f1;--muted:#8e8e89;--surface:#141414;--line:#262626;--bg:#0d0d0d}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'CloudFacts Sans',ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header{display:flex;align-items:center;gap:14px;padding:18px 28px 14px;position:sticky;top:0;background:#0d0d0dee;backdrop-filter:blur(8px);z-index:5}
 h1{font-size:20px;font-weight:500;margin:0;letter-spacing:-.005em;display:flex;align-items:baseline;gap:10px}
@@ -23828,24 +25250,13 @@ h1{font-size:20px;font-weight:500;margin:0;letter-spacing:-.005em;display:flex;a
 .tools{display:flex;align-items:center;gap:8px}
 input[type=search]{background:#1b1b1b;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 12px;width:240px;font:inherit;font-size:14px}
 input[type=search]:focus{outline:none;border-color:#4a4a4a}
-button.icon{background:none;border:1px solid transparent;color:#a1a1a1;border-radius:8px;padding:7px;cursor:pointer;line-height:0}
-button.icon:hover,button.icon[aria-pressed=true]{background:#1b1b1b;color:var(--ink);border-color:var(--line)}
-nav{display:flex;flex-wrap:wrap;gap:8px;padding:0 28px 16px}
-nav button{background:#161616;border:1px solid #2a2a2a;color:#b4b4b4;border-radius:999px;padding:5px 13px;font:inherit;font-size:13px;cursor:pointer}
-nav button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
 main{padding:4px 28px 56px}
 h2{font-size:12.5px;font-weight:500;text-transform:uppercase;letter-spacing:.07em;color:#8a8a8a;margin:28px 0 14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(268px,1fr));gap:22px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
 .card:hover{border-color:#3d3d3d;transform:translateY(-2px)}
-.shot{height:176px;background:#0a0a0a;border-bottom:1px solid #1f1f1f;position:relative;overflow:hidden}
-/* rendered at desktop width and shrunk to the card: --s is refined per card on load and on resize */
-.shot iframe{width:1280px;height:900px;border:0;transform:scale(var(--s,.24));transform-origin:top left;pointer-events:none;background:#fff}
-.shot .fallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(120% 100% at 50% 0%,#1d1d1d 0%,#121212 70%);color:#6d6d6d}
-.shot .mono{width:52px;height:52px;border-radius:13px;background:#232323;border:1px solid #303030;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:500;color:#c9c9c9;text-transform:uppercase}
-.shot .why{font-size:12px;letter-spacing:.02em}
-.meta{padding:13px 15px 15px}
-.title{font-weight:500;font-size:15px;margin:0 0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.title{display:flex;align-items:center;gap:8px;font-weight:500;font-size:15px;margin:0 0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.title a{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.title .tag{flex:none}
 .sub{display:flex;align-items:center;gap:7px;color:#8a8a8a;font-size:12.5px;flex-wrap:wrap}
 .sub.when{margin-top:7px}
 .pill{display:inline-flex;align-items:center;gap:5px;background:#1c1c1c;border:1px solid #2a2a2a;border-radius:6px;padding:2px 8px;font-size:11.5px;color:#b0b0b0}
@@ -23862,13 +25273,24 @@ h2{font-size:12.5px;font-weight:500;text-transform:uppercase;letter-spacing:.07e
 .mini:hover{background:#242424;color:var(--ink)}
 .mini:disabled{opacity:.6;cursor:default}
 /* the on/off switch: only on a catalog behind sign-in, only for what this page can actually switch */
-.actions .switch{margin-left:auto}
+.actions .switch{margin-left:4px}
+.action-link{border:0;background:none;padding:3px 0;color:#a8aaa8;font:inherit;font-size:11.5px;cursor:pointer;text-decoration:none}
+.action-link:hover{color:var(--ink);text-decoration:underline}
+.action-link:focus-visible,.project-button:focus-visible{outline:1px solid #8e8e89;outline-offset:3px}
+.project-button{border:0;background:none;color:#8e8e89;padding:3px;line-height:0;cursor:pointer}
+.project-button:hover{color:var(--ink)}
+.managed:disabled{opacity:.4;cursor:default}
+body:not([data-control="1"]) .managed{display:none}
+.toggle{width:34px;height:20px;flex:none;border:1px solid #343434;border-radius:999px;background:#232323;padding:2px;cursor:pointer;display:flex;align-items:center}
+.toggle::before{content:"";width:14px;height:14px;border-radius:50%;background:#a0a09b;transition:transform .15s,background .15s}
+.toggle[aria-checked="true"]{background:#284333;border-color:#3a5d48}
+.toggle[aria-checked="true"]::before{transform:translateX(14px);background:#e5ede7}
+.toggle:focus-visible{outline:1px solid #a6b5ac;outline-offset:3px}
+.toggle:disabled{opacity:.4;cursor:wait}
 .power{background:none;border:1px solid transparent;color:#6a6a6a;border-radius:999px;padding:2px;cursor:pointer;line-height:0}
 .power:hover,.power:focus-visible{color:#f07575;background:#221414;border-color:#432424;outline:none}
-.card:not(.off) .only-off,.card.off .only-on,.card[data-switch="0"] .switch,body:not([data-control="1"]) .switch{display:none}
-.card.off .shot{filter:grayscale(1);opacity:.32}
+.card[data-switch="0"] .switch,body:not([data-control="1"]) .switch{display:none}
 .card.off .title a{color:#8a8a8a}
-.pill.state-off{color:#e3a3a3;border-color:#3f2626;background:#1c1414}
 .confirm{margin-top:10px;padding:10px 11px;border:1px solid #3d2626;background:#1a1313;border-radius:9px;font-size:12px;line-height:1.45;color:#cdb9b9}
 .confirm[hidden],.power-msg[hidden]{display:none}
 .confirm div{display:flex;gap:7px;margin-top:9px}
@@ -23885,13 +25307,54 @@ h2{font-size:12.5px;font-weight:500;text-transform:uppercase;letter-spacing:.07e
 .creds code[data-copy]{cursor:copy}
 .creds code[data-copy]:hover{border-color:#3d3d3d;color:var(--ink)}
 .empty{color:#7a7a7a;padding:40px 0}
-body.list .grid{display:flex;flex-direction:column;gap:9px}
-body.list .shot{display:none}
-body.list .card{flex-direction:row;align-items:center;padding:11px 15px}
-body.list .meta{padding:0;display:flex;align-items:center;gap:14px;width:100%}
-body.list .title{margin:0;min-width:220px}
-body.list .actions{margin:0 0 0 auto}
-body.list .confirm{margin:0}
+/* names get room for the longest one first; whatever is left is shared evenly by the other columns */
+body.list main{display:grid;grid-template-columns:minmax(150px,max-content) repeat(6,minmax(max-content,1fr)) max-content;column-gap:clamp(8px,0.9vw,22px);overflow-x:auto}
+body.list .table-head,body.list .rows,body.list .card,body.list .meta{display:grid;grid-template-columns:subgrid;grid-column:1/-1}
+body.list main>.empty{grid-column:1/-1}
+body.list .rows{row-gap:9px;column-gap:normal}
+body.list .card{padding:11px 15px}
+body.list .meta{padding:0;align-items:center;row-gap:10px;min-width:0}
+body.list .project-cell{grid-column:2;grid-row:1;margin:0}
+body.list .title{grid-column:1;grid-row:1;margin:0;min-width:0}
+body.list .summary{display:contents}
+body.list .summary>*{grid-row:1;justify-self:start}
+body.list .summary>.cell-size{grid-column:3}
+body.list .summary>.cell-origin{grid-column:4}
+body.list .summary>.cell-vis{grid-column:5}
+body.list .summary>.cell-kind{grid-column:6}
+body.list .when{grid-column:7;grid-row:1;margin:0;white-space:nowrap}
+body.list .actions{grid-column:8;grid-row:1;display:grid;grid-template-columns:24px 24px 34px 24px 30px;gap:4px;align-items:center;justify-items:center;margin:0}
+body.list .actions>[data-project-edit]{grid-column:1;grid-row:1}
+body.list .actions>[data-copy]{grid-column:2;grid-row:1}
+body.list .actions>[data-power]{grid-column:3;grid-row:1;margin:0}
+body.list .actions>[data-remove]{grid-column:4;grid-row:1}
+body.list .actions>[data-creds]{grid-column:5;grid-row:1}
+body.list .confirm,body.list .project-editor,body.list .power-msg,body.list .creds,body.list .hintline{grid-column:1/-1;margin:0;min-width:0}
+.project-cell{display:block;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:4px 0 8px;color:#aaa;font-size:12.5px}
+.project-cell.no-project{color:#686868}
+.table-head{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 10px;padding:0 16px;align-items:center}
+body.list .table-head{column-gap:normal;row-gap:0}
+.column-head{position:relative;min-width:0;display:flex;align-items:center;gap:3px;color:#8e8e89;font-size:12px}
+.column-head:nth-child(1){grid-column:1}.column-head:nth-child(2){grid-column:2}.column-head:nth-child(3){grid-column:3}.column-head:nth-child(4){grid-column:4}.column-head:nth-child(5){grid-column:5}.column-head:nth-child(6){grid-column:6}.column-head:nth-child(7){grid-column:7}.column-head:nth-child(8){grid-column:8}
+.column-head [data-sort]{border:0;background:none;padding:4px 0;color:inherit;font:inherit;cursor:pointer;text-align:left;display:flex;align-items:center;gap:4px}
+.column-head [data-sort]:hover,.column-head[aria-sort=ascending],.column-head[aria-sort=descending]{color:var(--ink)}
+.sort-direction{font-size:11px;min-width:9px}
+.sort-direction:empty{display:none}
+.filter-button{border:0;background:none;padding:4px;line-height:0;color:#686868;cursor:pointer;border-radius:4px}
+.filter-button:hover,.filter-button[aria-pressed=true],.filter-button[aria-expanded=true]{color:var(--ink);background:#262626}
+.column-head button:focus-visible{outline:1px solid #8e8e89;outline-offset:2px}
+.column-filter-box{position:absolute;top:100%;left:0;z-index:10;min-width:170px;padding:9px;background:#1b1b1b;border:1px solid #3a3a3a;border-radius:8px;box-shadow:0 8px 24px #0008}
+.column-head[data-column=modified] .column-filter-box{left:auto;right:0}
+.cell-size{font-variant-numeric:tabular-nums;color:#b0b0b0;font-size:12.5px;white-space:nowrap}
+.cell-size.unknown{color:#5f5f5f}
+.cell-origin{display:inline-flex;align-items:center;gap:5px;color:#aaa;font-size:12.5px;white-space:nowrap}
+.cell-origin svg{color:#777}
+.column-filter-box input,.column-filter-box select{box-sizing:border-box;width:100%;background:#141414;border:1px solid #363636;border-radius:5px;padding:6px;color:var(--ink);font:inherit;font-size:12px}
+.column-filter-box label{display:grid;gap:5px}
+.project-editor{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;color:var(--muted)}
+.project-editor label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.project-editor input{background:#1b1b1b;border:1px solid #363636;border-radius:6px;padding:6px 8px;color:var(--ink);font:inherit;min-width:0}
+@media(max-width:650px){header{padding:16px}.slogan{display:none}input[type=search]{width:130px}main{padding:4px 16px 32px}nav{padding:0 16px 16px}}
 footer{color:#5f5f5f;font-size:12px;padding:0 28px 32px}
 `;
 var ICON = {
@@ -23901,35 +25364,61 @@ var ICON = {
   static: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
   app: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>',
   "app-login": '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v4M15 12v3"/></svg>',
-  off: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v8"/><path d="M6.3 7.2a8 8 0 1 0 11.4 0"/></svg>',
-  turnOff: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/></svg>'
+  project: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M8 13h8m-3-3 3 3-3 3"/></svg>',
+  remove: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>',
+  copy: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>'
 };
+var ORIGIN_ICON = {
+  cloudflare: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10a4 4 0 0 1 0 8z"/></svg>',
+  vm: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+  ssh: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 8 4 4-4 4M12 16h7"/></svg>'
+};
+var ORIGIN_LABEL = { cloudflare: "Cloudflare", vm: "VM", ssh: "SSH" };
+var ORIGIN_TITLE = {
+  cloudflare: "Arquivos hospedados direto na Cloudflare",
+  vm: "Servido por uma VM, atrav\xE9s de um t\xFAnel da Cloudflare",
+  ssh: "App em outra m\xE1quina, ligada \xE0 VM por SSH"
+};
+function formatBytes(bytes) {
+  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0) return "\u2014";
+  const mb = bytes / (1024 * 1024);
+  if (mb < 0.1) return "< 0,1 MB";
+  return (mb < 10 ? mb.toFixed(1) : String(Math.round(mb))).replace(".", ",") + " MB";
+}
 var VIS_LABEL = { public: "Public", private: "Private link", access: "Sign-in", "app-login": "App login" };
 var KIND_LABEL = { static: "Static", app: "Server app" };
 var SCRIPT = `
-const fit = () => {
-  for (const shot of document.querySelectorAll('.shot')) shot.style.setProperty('--s', (shot.clientWidth / 1280).toFixed(4));
-};
-fit();
-addEventListener('resize', fit);
+const matchesCloudfact = ${matchesCloudfact.toString()};
+const compareCloudfacts = ${compareCloudfacts.toString()};
 const rel = (iso, fallback) => {
   if (!iso) return fallback;
   const d = (Date.now() - Date.parse(iso)) / 1000;
-  if (d < 90) return 'Edited just now';
-  if (d < 3600) return 'Edited ' + Math.round(d / 60) + 'm ago';
-  if (d < 86400) return 'Edited ' + Math.round(d / 3600) + 'h ago';
-  if (d < 86400 * 7) return 'Edited ' + Math.round(d / 86400) + 'd ago';
-  return 'Edited ' + new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (d < 90) return 'just now';
+  if (d < 3600) return Math.round(d / 60) + 'm ago';
+  if (d < 86400) return Math.round(d / 3600) + 'h ago';
+  if (d < 86400 * 7) return Math.round(d / 86400) + 'd ago';
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
 for (const el of document.querySelectorAll('[data-at]')) el.textContent = rel(el.dataset.at, el.textContent);
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const copy = e.target.closest('[data-copy]');
   if (copy) {
     e.preventDefault();
-    navigator.clipboard?.writeText(copy.dataset.copy);
-    const was = copy.textContent;
-    copy.textContent = 'Copied';
-    setTimeout(() => (copy.textContent = was), 1200);
+    if (copy.dataset.copying) return;
+    copy.dataset.copying = '1';
+    try { await navigator.clipboard.writeText(copy.dataset.copy); }
+    catch { copy.title = 'Could not copy'; delete copy.dataset.copying; return; }
+    const icon = copy.querySelector('svg');
+    if (icon) {
+      const was = copy.innerHTML;
+      copy.title = 'Copied';
+      copy.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+      setTimeout(() => { copy.innerHTML = was; copy.title = 'Copy link'; delete copy.dataset.copying; }, 1200);
+    } else {
+      const was = copy.textContent;
+      copy.textContent = 'Copied';
+      setTimeout(() => { copy.textContent = was; delete copy.dataset.copying; }, 1200);
+    }
     return;
   }
   const show = e.target.closest('[data-creds]');
@@ -23937,122 +25426,162 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
     const box = show.closest('.meta').querySelector('.creds');
     box.hidden = !box.hidden;
-    show.textContent = box.hidden ? 'Show login' : 'Hide login';
+    show.setAttribute('aria-expanded', String(!box.hidden));
   }
 });
-// on/off: the page asks its own Worker, which alone holds what it takes to switch each deploy
+// All mutations go through the signed-in catalog Worker; secrets stay server-side.
 const setOff = (card, off) => {
   card.classList.toggle('off', off);
   card.dataset.search = card.dataset.search.replace(/ off$/, '') + (off ? ' off' : '');
+  const toggle = card.querySelector('[data-power]');
+  if (toggle) {
+    toggle.setAttribute('aria-checked', String(!off));
+    toggle.title = off ? 'Turn on' : 'Turn off';
+    toggle.setAttribute('aria-label', (off ? 'Turn on ' : 'Turn off ') + card.dataset.name);
+  }
 };
 const say = (card, text) => {
   const msg = card.querySelector('.power-msg');
   msg.textContent = text;
   msg.hidden = !text;
 };
-const closeConfirms = (except) => {
-  for (const box of document.querySelectorAll('.confirm:not([hidden])')) if (box !== except) box.hidden = true;
+const closePanels = (except) => {
+  for (const box of document.querySelectorAll('.confirm,.project-editor')) if (box !== except) box.hidden = true;
+};
+const mutate = async (route, body) => {
+  const res = await fetch('/.cloudfact/' + route, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-cloudfact': '1' }, body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || data.error || 'HTTP ' + res.status);
+  return data;
+};
+const removeCard = (card) => {
+  card.remove();
+  apply();
 };
 document.addEventListener('click', async (e) => {
-  const ask = e.target.closest('[data-off]');
-  const yes = e.target.closest('[data-off-yes]');
-  const no = e.target.closest('[data-off-no]');
-  const on = e.target.closest('[data-on]');
-  if (!ask && !yes && !no && !on) return;
-  const card = e.target.closest('.card');
+  const button = e.target.closest('[data-power],[data-remove],[data-remove-yes],[data-remove-no],[data-project-edit],[data-project-save],[data-project-cancel]');
+  if (!button || button.disabled) return;
+  const card = button.closest('.card');
   const box = card.querySelector('.confirm');
+  const editor = card.querySelector('.project-editor');
   say(card, '');
-  if (ask) {
-    closeConfirms(box);
-    box.hidden = !box.hidden;
-    if (!box.hidden) box.querySelector('[data-off-yes]').focus();
+  if (button.hasAttribute('data-remove') || button.hasAttribute('data-project-edit')) {
+    const panel = button.hasAttribute('data-remove') ? box : editor;
+    closePanels(panel);
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) panel.querySelector('input,button').focus();
     return;
   }
-  if (no) {
-    box.hidden = true;
-    card.querySelector('[data-off]').focus();
+  if (button.hasAttribute('data-remove-no') || button.hasAttribute('data-project-cancel')) {
+    closePanels(null);
     return;
   }
-  const button = yes || on;
-  const label = button.textContent;
   button.disabled = true;
-  button.textContent = on ? 'Turning on\u2026' : 'Turning off\u2026';
+  const label = button.textContent;
+  button.setAttribute('aria-busy', 'true');
+  if (button.hasAttribute('data-remove-yes')) button.textContent = 'Deleting\u2026';
+  if (button.hasAttribute('data-project-save')) button.textContent = 'Moving\u2026';
   try {
-    const res = await fetch('/.cloudfact/power', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-cloudfact': '1' },
-      body: JSON.stringify({ name: card.dataset.name, on: Boolean(on) }),
-    });
-    let data = {};
-    try { data = await res.json(); } catch {}
-    if (!res.ok) throw new Error(data.message || 'the switch answered HTTP ' + res.status);
-    setOff(card, data.on === false);
-    box.hidden = true;
-    card.querySelector(data.on === false ? '[data-on]' : '[data-off]').focus();
-  } catch (err) {
-    say(card, 'Could not turn it ' + (on ? 'on' : 'off') + ': ' + err.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = label;
-  }
+    if (button.hasAttribute('data-power')) {
+      const data = await mutate('power', { name: card.dataset.name, on: card.classList.contains('off') });
+      setOff(card, data.on === false);
+      apply();
+    } else if (button.hasAttribute('data-remove-yes')) {
+      const data = await mutate('remove', { name: card.dataset.name, confirm: card.dataset.name });
+      if (!data.removed) throw new Error('Deletion was not confirmed.');
+      removeCard(card);
+      if (data.warning) alert(data.warning);
+    } else {
+      const data = await mutate('project', { name: card.dataset.name, project: editor.querySelector('input').value.trim() || null });
+      if (data.warning) { say(card, data.warning); return; }
+      location.reload();
+    }
+  } catch (err) { say(card, err.message); }
+  finally { button.disabled = false; button.removeAttribute('aria-busy'); button.textContent = label; }
 });
-addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeConfirms(null);
-});
-// the page is a snapshot: ask for the live position of every switch
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePanels(null); closeColumnFilters(null); } });
 if (document.body.dataset.control === '1')
   fetch('/.cloudfact/state', { headers: { 'x-cloudfact': '1' } })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
     .then(({ deploys }) => {
-      for (const card of document.querySelectorAll('.card[data-switch]')) {
+      for (const card of document.querySelectorAll('.card')) {
         const st = deploys[card.dataset.name];
         if (!st) continue;
-        if (st.error) card.dataset.switch = '0'; // not reachable from here right now: nothing to offer
+        if (st.removed) { removeCard(card); continue; }
+        if (st.error) card.dataset.switch = '0';
         else setOff(card, !st.on);
       }
-    })
-    .catch(() => (document.body.dataset.control = '0'));
+    }).catch(() => {});
 const search = document.getElementById('q');
-const apply = () => {
-  const q = search.value.trim().toLowerCase();
-  const project = document.querySelector('nav button[aria-pressed=true]').dataset.project;
-  for (const section of document.querySelectorAll('section')) {
-    let shown = 0;
-    for (const card of section.querySelectorAll('.card')) {
-      const okQ = !q || card.dataset.search.includes(q);
-      const okP = project === '*' || card.dataset.project === project;
-      card.hidden = !(okQ && okP);
-      if (!card.hidden) shown++;
+const container = document.getElementById('cloudfacts');
+const filterFields = Object.fromEntries([...document.querySelectorAll('[data-filter]')].map((el) => [el.dataset.filter, el]));
+let sortKey = 'modified', descending = true;
+const rowData = (card) => ({
+  name: card.dataset.name, project: card.dataset.project || null, visibility: card.dataset.vis, kind: card.dataset.kind,
+  modifiedAt: card.dataset.modified || null, search: card.dataset.search,
+  bytes: card.dataset.bytes ? Number(card.dataset.bytes) : null,
+  origin: card.dataset.origin,
+  originLabel: card.querySelector('.cell-origin').textContent,
+  visibilityLabel: card.querySelector('.cell-vis').textContent,
+  kindLabel: card.querySelector('.cell-kind').textContent,
+});
+const closeColumnFilters = (except) => {
+  for (const box of document.querySelectorAll('.column-filter-box')) {
+    if (box !== except) {
+      box.hidden = true;
+      box.parentElement.querySelector('[data-filter-open]').setAttribute('aria-expanded', 'false');
     }
-    section.hidden = shown === 0;
   }
-  document.getElementById('empty').hidden = document.querySelectorAll('.card:not([hidden])').length > 0;
+};
+const apply = () => {
+  const filters = Object.fromEntries(Object.entries(filterFields).map(([key, el]) => [key, el.value]));
+  filters.query = search.value;
+  const rows = [...container.querySelectorAll('.card')].map((card) => ({ card, row: rowData(card) }));
+  for (const { card, row } of rows) card.hidden = !matchesCloudfact(row, filters);
+  if (sortKey) rows.sort((a, b) => compareCloudfacts(a.row, b.row, sortKey, descending));
+  rows.forEach(({ card }, i) => { if (container.children[i] !== card) container.insertBefore(card, container.children[i] || null); });
+  document.getElementById('empty').hidden = rows.some(({ card }) => !card.hidden);
+  for (const el of Object.values(filterFields)) {
+    const active = el.value !== (el.tagName === 'INPUT' ? '' : '*');
+    el.closest('.column-head').querySelector('[data-filter-open]').setAttribute('aria-pressed', String(active));
+  }
 };
 search.addEventListener('input', apply);
-for (const b of document.querySelectorAll('nav button'))
-  b.addEventListener('click', () => {
-    for (const o of document.querySelectorAll('nav button')) o.setAttribute('aria-pressed', String(o === b));
-    apply();
-  });
-const view = document.getElementById('view');
-view.addEventListener('click', () => {
-  const list = document.body.classList.toggle('list');
-  view.setAttribute('aria-pressed', String(list));
-  try { localStorage.setItem('cloudfact-view', list ? 'list' : 'grid'); } catch {}
+for (const field of Object.values(filterFields)) field.addEventListener(field.tagName === 'INPUT' ? 'input' : 'change', apply);
+for (const button of document.querySelectorAll('[data-sort]')) button.addEventListener('click', () => {
+  const key = button.dataset.sort;
+  descending = key === sortKey ? !descending : key === 'modified' || key === 'size';
+  sortKey = key;
+  for (const head of document.querySelectorAll('.column-head[data-column]')) {
+    const active = head.dataset.column === key;
+    head.setAttribute('aria-sort', active ? (descending ? 'descending' : 'ascending') : 'none');
+    head.querySelector('.sort-direction').textContent = active ? (descending ? '\u2193' : '\u2191') : '';
+  }
+  closeColumnFilters(null);
+  apply();
 });
-try { if (localStorage.getItem('cloudfact-view') === 'list') view.click(); } catch {}
-fit();
+for (const button of document.querySelectorAll('[data-filter-open]')) button.addEventListener('click', () => {
+  const box = button.parentElement.querySelector('.column-filter-box');
+  closeColumnFilters(box);
+  box.hidden = !box.hidden;
+  button.setAttribute('aria-expanded', String(!box.hidden));
+  if (!box.hidden) box.querySelector('input,select').focus();
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('.column-head')) closeColumnFilters(null); });
 `;
 var esc2 = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+var originOf2 = (d) => d.origin ?? (d.backend === "tunnel" ? "vm" : "cloudflare");
 function galleryHtml(c, opts = {}) {
   const title = opts.title ?? "CloudFacts";
   const projects = c.projects.map((p) => p.project).filter((p) => Boolean(p));
   const total = c.projects.reduce((n, p) => n + p.deploys.length, 0);
   const card = (d) => {
-    const snap = opts.snapshots?.[d.name];
-    const preview = snap ? `<iframe srcdoc="${esc2(snap)}" loading="lazy" tabindex="-1" sandbox="" title=""></iframe>` : `<div class="fallback"><div class="mono">${esc2(d.name.slice(0, 2))}</div><div class="why">${d.visibility === "access" ? "sign-in required" : d.visibility === "private" ? "private link" : d.visibility === "app-login" ? "this app asks for its own login" : "no preview"}</div></div>`;
     const badge = d.untracked ? '<span class="tag">no local record</span>' : d.inAccount ? "" : '<span class="tag">local tunnel</span>';
-    const search = [d.name, d.project ?? "", d.url ?? "", VIS_LABEL[d.visibility], KIND_LABEL[d.kind]].join(" ").toLowerCase() + (d.off ? " off" : "");
+    const search = [d.name, d.project ?? "", d.url ?? "", ORIGIN_LABEL[originOf2(d)], VIS_LABEL[d.visibility], KIND_LABEL[d.kind]].join(" ").toLowerCase() + (d.off ? " off" : "");
+    const origin = originOf2(d);
+    const bytes = typeof d.bytes === "number" && Number.isFinite(d.bytes) ? d.bytes : null;
     const open = d.openUrl ?? d.url ?? "";
     const creds = d.creds ? `<div class="creds" hidden>${[
       d.creds.user ? `<div><span>user</span><code data-copy="${esc2(d.creds.user)}">${esc2(d.creds.user)}</code></div>` : "",
@@ -24060,40 +25589,75 @@ function galleryHtml(c, opts = {}) {
       d.creds.note ? `<div><span>note</span><code>${esc2(d.creds.note)}</code></div>` : ""
     ].join("")}</div>` : "";
     const switchable = Boolean(opts.control && d.switchable);
-    const actions = `<div class="actions">
-      ${open ? `<button class="mini" data-copy="${esc2(open)}">Copy link</button>` : ""}
-      ${d.creds ? '<button class="mini" data-creds>Show login</button>' : ""}
-      ${switchable ? `<button class="mini switch only-off" data-on>Turn on</button>
-      <button class="power switch only-on" data-off title="Turn off" aria-label="Turn off ${esc2(d.name)}">${ICON.turnOff}</button>` : ""}
+    const manageable = Boolean(opts.control && d.removable);
+    const actions = `<div class="actions" role="cell">
+      ${manageable ? `<button class="project-button managed" data-project-edit title="Move to project" aria-label="Move ${esc2(d.name)} to project">${ICON.project}</button>` : ""}
+      ${open ? `<button class="project-button" data-copy="${esc2(open)}" title="Copy link" aria-label="Copy link for ${esc2(d.name)}">${ICON.copy}</button>` : ""}
+      ${switchable ? `<button class="toggle switch" data-power role="switch" aria-checked="${!d.off}" title="${d.off ? "Turn on" : "Turn off"}" aria-label="${d.off ? "Turn on" : "Turn off"} ${esc2(d.name)}"></button>` : ""}
+      ${manageable ? `<button class="power managed" data-remove title="Delete" aria-label="Delete ${esc2(d.name)}">${ICON.remove}</button>` : ""}
+      ${d.creds ? '<button class="action-link" data-creds>Login</button>' : ""}
     </div>`;
-    const confirm = switchable ? `<div class="confirm" hidden>Turn it off? Its link stops answering until you turn it back on. Nothing is deleted.
-      <div><button class="mini danger" data-off-yes>Turn off</button><button class="mini" data-off-no>Cancel</button></div></div>
-    <p class="power-msg" hidden></p>` : "";
-    return `<div class="card${d.off ? " off" : ""}" data-name="${esc2(d.name)}"${switchable ? ' data-switch="1"' : ""} data-project="${esc2(d.project ?? "")}" data-vis="${esc2(d.visibility)}" data-kind="${esc2(d.kind)}" data-search="${esc2(search)}">
-  <a class="open" href="${esc2(open) || "#"}" target="_blank" rel="noopener">
-  <div class="shot">${preview}</div>
-  </a>
-  <div class="meta">
-    <p class="title"><a href="${esc2(open) || "#"}" target="_blank" rel="noopener">${esc2(d.name)}</a></p>
-    <div class="sub">
-      <span class="pill vis-${esc2(d.visibility)}">${ICON[d.visibility]}${VIS_LABEL[d.visibility]}</span>
-      <span class="pill">${ICON[d.kind]}${KIND_LABEL[d.kind]}</span>
-      ${badge}
+    const confirm = manageable ? `<div class="confirm" hidden>Delete <strong>${esc2(d.name)}</strong>? This removes the cloudfact and its link. Source files are kept.
+      <div><button class="mini danger" data-remove-yes>Delete permanently</button><button class="mini" data-remove-no>Cancel</button></div></div>` : "";
+    const editor = manageable ? `<div class="project-editor" hidden><label>Project <input list="projects" value="${esc2(d.project ?? "")}" placeholder="No project" aria-label="Project for ${esc2(d.name)}"><button class="mini" data-project-save>Move</button><button class="mini" data-project-cancel>Cancel</button></label><p>Choose a project, type a new name, or leave empty for no project.</p></div>` : "";
+    return `<div class="card${d.off ? " off" : ""}" data-name="${esc2(d.name)}"${switchable ? ' data-switch="1"' : ""} data-project="${esc2(d.project ?? "")}" data-vis="${esc2(d.visibility)}" data-kind="${esc2(d.kind)}" data-origin="${origin}" data-bytes="${bytes ?? ""}" data-search="${esc2(search)}" data-modified="${esc2(d.modifiedAt ?? "")}" role="row">
+  <div class="meta" role="presentation">
+    <p class="title" role="cell"><a href="${esc2(open) || "#"}" target="_blank" rel="noopener" title="${esc2(d.name)}">${esc2(d.name)}</a>${badge}</p>
+    <span class="project-cell${d.project ? "" : " no-project"}" role="cell" title="${esc2(d.project ?? "Sem projeto")}">${esc2(d.project ?? "Sem projeto")}</span>
+    <div class="sub summary" role="presentation">
+      <span class="cell-size${bytes === null ? " unknown" : ""}" role="cell"${bytes === null ? ` title="${d.kind === "app" ? "Um app n\xE3o publica arquivos" : "Tamanho desconhecido"}"` : ""}>${formatBytes(bytes)}</span>
+      <span class="cell-origin" role="cell" title="${ORIGIN_TITLE[origin]}">${ORIGIN_ICON[origin]}${ORIGIN_LABEL[origin]}</span>
+      <span class="pill cell-vis vis-${esc2(d.visibility)}" role="cell">${ICON[d.visibility]}${VIS_LABEL[d.visibility]}</span>
+      <span class="pill cell-kind" role="cell">${ICON[d.kind]}${KIND_LABEL[d.kind]}</span>
     </div>
-    <div class="sub when"><span class="pill state-off only-off">${ICON.off}Off</span><span data-at="${esc2(d.modifiedAt ?? "")}">${d.modifiedAt ? "" : esc2(d.status === "running" ? "Live now" : "No date")}</span></div>
+    <div class="sub when" role="cell"><span data-at="${esc2(d.modifiedAt ?? "")}">${d.modifiedAt ? "" : esc2(d.status === "running" ? "Live now" : "No date")}</span></div>
     ${actions}
     ${confirm}
+    ${editor}
+    ${opts.control ? '<p class="power-msg" hidden></p>' : ""}
     ${creds}
     ${d.visibility === "app-login" && !d.creds ? '<p class="hintline">Its own login. Record it with <code>cloudfact creds</code> to keep it here.</p>' : ""}
   </div>
 </div>`;
   };
-  const sections = c.projects.map(
-    (p) => `<section>
-  <h2>${esc2(p.project ?? "No project")}</h2>
-  <div class="grid">${[...p.deploys].sort((a, b) => Number(a.off) - Number(b.off)).map(card).join("\n")}</div>
-</section>`
-  ).join("\n");
+  const entries = c.projects.flatMap((p) => p.deploys);
+  const options = (values) => values.map(([value, label]) => `<option value="${esc2(value)}">${esc2(label)}</option>`).join("");
+  const column = (key, label, filter) => `<div class="column-head" data-column="${key}" role="columnheader" aria-sort="${key === "modified" ? "descending" : "none"}">
+    <button data-sort="${key}" title="Ordenar por ${label}">${label}<span class="sort-direction" aria-hidden="true">${key === "modified" ? "\u2193" : ""}</span></button>
+    <button class="filter-button" data-filter-open="${key}" title="Filtrar por ${label}" aria-label="Filtrar por ${label}" aria-expanded="false" aria-pressed="false" aria-controls="filter-${key}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg></button>
+    <div class="column-filter-box" id="filter-${key}" hidden><label>Filtrar ${label}${filter}</label></div>
+  </div>`;
+  const head = `<div class="table-head" role="row">
+    ${column("name", "Cloudfact", '<input data-filter="name" type="search" aria-label="Filtrar Cloudfact" placeholder="Nome do cloudfact">')}
+    ${column("project", "Projeto", `<select data-filter="project" aria-label="Filtrar Projeto">${options([["*", "Todos"], ["", "Sem projeto"], ...projects.map((p) => [p, p])])}</select>`)}
+    ${column(
+    "size",
+    "Tamanho",
+    `<select data-filter="size" aria-label="Filtrar Tamanho">${options([
+      ["*", "Todos"],
+      ["small", "At\xE9 1 MB"],
+      ["medium", "1 a 10 MB"],
+      ["large", "Mais de 10 MB"],
+      ["none", "Sem tamanho"]
+    ])}</select>`
+  )}
+    ${column("origin", "Local", `<select data-filter="origin" aria-label="Filtrar Local">${options([["*", "Todos"], ...Object.entries(ORIGIN_LABEL)])}</select>`)}
+    ${column("visibility", "Acesso", `<select data-filter="visibility" aria-label="Filtrar Acesso">${options([["*", "Todos"], ...Object.entries(VIS_LABEL)])}</select>`)}
+    ${column("kind", "Tipo", `<select data-filter="kind" aria-label="Filtrar Tipo">${options([["*", "Todos"], ...Object.entries(KIND_LABEL)])}</select>`)}
+    ${column(
+    "modified",
+    "Atualizado",
+    `<select data-filter="modified" aria-label="Filtrar Atualizado">${options([
+      ["*", "Todas as datas"],
+      ["day", "\xDAltimas 24 horas"],
+      ["week", "\xDAltimos 7 dias"],
+      ["month", "\xDAltimos 30 dias"],
+      ["none", "Sem data"]
+    ])}</select>`
+  )}
+    <div class="column-head" id="column-actions" role="columnheader">A\xE7\xF5es</div>
+  </div>`;
+  const rows = [...entries].sort((a, b) => compareCloudfacts({ ...a, search: "" }, { ...b, search: "" }, "modified", true)).map(card).join("\n");
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -24101,153 +25665,124 @@ function galleryHtml(c, opts = {}) {
 <link rel="icon" href="./favicon.png" sizes="any">
 <title>${esc2(title)}</title>
 <style>${STYLE}</style>
-</head><body${opts.control ? ' data-control="1"' : ""}>
+</head><body class="list"${opts.control ? ' data-control="1"' : ""}>
 <header>
   <div class="brand">
     <img src="./symbol.png" alt="" width="26" height="26">
-    <h1>${esc2(title)}<span class="slogan">Your stuff, flexible, everywhere.</span></h1>
+    <h1>${esc2(title)}</h1>
   </div>
   <div class="tools">
-    <input id="q" type="search" placeholder="Search" aria-label="Search deploys">
-    <button class="icon" id="view" aria-pressed="false" title="Toggle list view" aria-label="Toggle list view">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-    </button>
+    <input id="q" type="search" placeholder="Search" aria-label="Buscar cloudfacts">
   </div>
 </header>
-<nav>
-  <button data-project="*" aria-pressed="true">All (${total})</button>
-  ${projects.map((p) => `<button data-project="${esc2(p)}" aria-pressed="false">${esc2(p)}</button>`).join("\n  ")}
-</nav>
-<main>
-${sections || '<p class="empty">Nothing published yet.</p>'}
-<p class="empty" id="empty" hidden>No deploy matches.</p>
+<datalist id="projects">${projects.map((p) => `<option value="${esc2(p)}"></option>`).join("")}</datalist>
+<main role="table" aria-label="Cloudfacts">
+${head}
+<div class="rows" id="cloudfacts" role="rowgroup">${rows}</div>
+<p class="empty" id="empty"${total ? " hidden" : ""}>Nenhum cloudfact encontrado.</p>
 </main>
 <footer>${esc2(c.accountName ?? c.accountId)}${c.subdomain ? ` \xB7 ${esc2(c.subdomain)}.workers.dev` : ""} \xB7 generated by cloudfact</footer>
 <script>${SCRIPT}</script>
 </body></html>`;
 }
 
-// src/services/snapshot.ts
-import fs9 from "fs";
-import path8 from "path";
-var MAX_HTML = 6e4;
-var MAX_CSS = 2e4;
-var FETCH_TIMEOUT = 4e3;
-var isRelative = (href) => !/^(https?:)?\/\//.test(href) && !href.startsWith("data:") && !href.startsWith("#");
-async function get(url, headers = {}) {
+// src/services/catalog-manager.ts
+import crypto4 from "crypto";
+import fs12 from "fs";
+import http from "http";
+import path12 from "path";
+import { spawn as spawn2 } from "child_process";
+
+// src/services/catalog-status.ts
+import { createConnection } from "net";
+
+// src/services/catalog-manager.ts
+var SERVICE = "cloudfact-internal-manager";
+var FILE = path12.join(HOME, "catalog-manager.json");
+var load = () => {
   try {
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT), redirect: "follow" });
-    if (!res.ok) return null;
-    if (!(res.headers.get("content-type") ?? "").includes("html") && !url.endsWith(".css")) return null;
-    return (await res.text()).slice(0, MAX_HTML);
+    return JSON.parse(fs12.readFileSync(FILE, "utf8"));
   } catch {
     return null;
   }
-}
-function fromDisk(root, file) {
-  const entry = file ?? path8.join(root, "index.html");
-  try {
-    const html = fs9.readFileSync(entry, "utf8").slice(0, MAX_HTML);
-    const base = file ? path8.dirname(file) : root;
-    return {
-      html,
-      resolve: async (rel) => {
-        const target = path8.resolve(base, rel);
-        if (!target.startsWith(path8.resolve(base))) return null;
-        try {
-          return fs9.readFileSync(target, "utf8").slice(0, MAX_CSS);
-        } catch {
-          return null;
-        }
-      }
-    };
-  } catch {
-    return null;
-  }
-}
-function fromOrigin(origin, headers = {}) {
-  return {
-    fetchRoot: () => get(origin, headers),
-    resolve: (rel) => get(new URL(rel, origin + "/").toString(), headers)
-  };
-}
-async function inlineStyles(html, resolve) {
-  const links = [...html.matchAll(/<link\b[^>]*>/gi)].filter((m) => /rel\s*=\s*["']?stylesheet/i.test(m[0])).slice(0, 4);
-  let out = html;
-  for (const m of links) {
-    const href = /href\s*=\s*["']([^"']+)["']/i.exec(m[0])?.[1];
-    if (!href || !isRelative(href)) continue;
-    const css = await resolve(href);
-    if (css) out = out.replace(m[0], `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`);
-  }
-  return out;
-}
-var stripActive = (html) => html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "").replace(/<script\b[^>]*\/?>/gi, "").replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, "").replace(/<iframe\b[^>]*\/?>/gi, "").replace(/<(object|embed|frame)\b[^>]*>/gi, "");
-async function snapshot(state, entry) {
-  let html = null;
-  let resolve = async () => null;
-  const disk = state?.root || state?.file ? fromDisk(state.root ?? path8.dirname(state.file), state.file ?? null) : null;
-  if (disk) {
-    html = disk.html;
-    resolve = disk.resolve;
-  }
-  if (!html) {
-    const port = state?.forwardPort ?? state?.targetPort ?? null;
-    if (port) {
-      const o = fromOrigin(`http://127.0.0.1:${port}`);
-      html = await o.fetchRoot();
-      resolve = o.resolve;
+};
+var pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function ensureCatalogManager() {
+  let state = load();
+  let healthy = false;
+  if (state && alive(state.pid)) {
+    try {
+      healthy = (await fetch(`http://127.0.0.1:${state.port}/health`, {
+        headers: { authorization: `Bearer ${state.key}` },
+        signal: AbortSignal.timeout(1500)
+      })).ok;
+    } catch {
     }
   }
-  if (!html && entry.url) {
-    const headers = state?.key ? { cookie: `cloudfact_access=${state.key}` } : {};
-    if (entry.visibility !== "access") {
-      const o = fromOrigin(entry.url, headers);
-      html = await o.fetchRoot();
-      resolve = o.resolve;
+  if (!healthy) {
+    const fd = fs12.openSync(path12.join(HOME, "catalog-manager.log"), "a", 384);
+    try {
+      const child = spawn2(process.execPath, [BIN_SCRIPT, "_catalog-manager"], {
+        detached: true,
+        stdio: ["ignore", fd, fd],
+        env: { ...process.env, CLOUDFACT_HOME: HOME }
+      });
+      child.on("error", (err) => console.error("catalog manager:", err.message));
+      child.unref();
+      const deadline = Date.now() + 1e4;
+      do {
+        await pause(100);
+        state = load();
+        if (state && state.pid === child.pid && alive(state.pid)) break;
+      } while (Date.now() < deadline);
+      if (!state || state.pid !== child.pid) throw new Error("catalog manager did not start; see catalog-manager.log");
+    } finally {
+      fs12.closeSync(fd);
     }
   }
-  if (!html) return null;
-  const styled = await inlineStyles(stripActive(html), resolve);
-  return styled.length > MAX_HTML ? styled.slice(0, MAX_HTML) : styled;
-}
-async function snapshots(entries, states) {
-  const out = {};
-  await Promise.all(
-    entries.map(async (e) => {
-      const html = await snapshot(states.get(e.name), e);
-      if (html) out[e.name] = html;
-    })
-  );
-  return out;
+  const manager = state;
+  const tunnel = await deployTunnel({
+    name: SERVICE,
+    internal: true,
+    mode: "proxy",
+    root: null,
+    file: null,
+    targetPort: manager.port,
+    private: true,
+    restart: false,
+    timeoutMs: 45e3
+  });
+  const local = readState(SERVICE);
+  if (!tunnel.url || !local.key) throw new Error("catalog management tunnel is not ready");
+  return { url: tunnel.url, key: manager.key, cookieKey: local.key };
 }
 
 // src/cloudfact.ts
-import { spawn as spawn3, spawnSync as spawnSync4 } from "child_process";
+import { spawn as spawn4, spawnSync as spawnSync4 } from "child_process";
 
 // src/services/codex.ts
-import fs10 from "fs";
-import os3 from "os";
-import path9 from "path";
+import fs13 from "fs";
+import os4 from "os";
+import path13 from "path";
 import { spawnSync as spawnSync3 } from "child_process";
 
 // src/services/auth.ts
-import path10 from "path";
+import path14 from "path";
 import readline from "readline/promises";
-import { spawn as spawn2 } from "child_process";
+import { spawn as spawn3 } from "child_process";
 
 // src/cloudfact.ts
 var hasSsh = () => spawnSync4("sh", ["-c", "command -v ssh"], { encoding: "utf8" }).status === 0;
 function resolveTarget(target) {
-  const abs = path11.resolve(target ?? ".");
+  const abs = path15.resolve(target ?? ".");
   let stat;
   try {
-    stat = fs11.statSync(abs);
+    stat = fs14.statSync(abs);
   } catch {
     throw new Error(`path does not exist: ${abs}`);
   }
-  if (stat.isDirectory()) return { mode: "dir", root: abs, file: null, defaultName: path11.basename(abs) };
-  return { mode: "file", root: null, file: abs, defaultName: path11.basename(abs, path11.extname(abs)) };
+  if (stat.isDirectory()) return { mode: "dir", root: abs, file: null, defaultName: path15.basename(abs) };
+  return { mode: "file", root: null, file: abs, defaultName: path15.basename(abs, path15.extname(abs)) };
 }
 function resolveBackend(choice) {
   const c = choice ?? "auto";
@@ -24277,6 +25812,7 @@ async function deploy(opts = {}) {
     key: priv ? keepKey ?? newKey() : null,
     store: opts.store ?? (sameWorkers ? Boolean(prev?.store) : false),
     keyExpiresAt: priv ? expiryFrom(opts.expires) : null,
+    linkLifetimeMs: priv && opts.expires ? parseDuration(opts.expires) : void 0,
     access: opts.access ?? null,
     project: opts.project ?? null
   }) : await deployTunnel({
@@ -24291,7 +25827,7 @@ async function deploy(opts = {}) {
 }
 async function expose(opts) {
   if (!Number.isInteger(opts.port) || opts.port < 1 || opts.port > 65535) throw new Error(`invalid port: ${String(opts.port)}`);
-  const ssh = opts.ssh?.destination ? { destination: opts.ssh.destination, port: opts.ssh.port, identity: opts.ssh.identity, strictHostKey: opts.ssh.strictHostKey } : null;
+  const ssh = opts.ssh?.destination ? { destination: opts.ssh.destination, port: opts.ssh.port, identity: opts.ssh.identity, strictHostKey: opts.ssh.strictHostKey } : appOrigin(opts.name ? slug(opts.name) : void 0);
   const access = opts.access?.length ? opts.access : null;
   const priv = access ? true : !opts.public;
   const name = slug(opts.name ?? (ssh ? `${ssh.destination.split("@").pop()}-${opts.port}` : `port-${opts.port}`));
@@ -24361,7 +25897,7 @@ async function refreshCatalogPage(justDeployed) {
   }
   if (!name || name === justDeployed) return false;
   try {
-    const child = spawn3(process.execPath, [BIN_SCRIPT, "catalog", "--publish", "--name", name, "--json"], {
+    const child = spawn4(process.execPath, [BIN_SCRIPT, "catalog", "--publish", "--name", name, "--json"], {
       detached: true,
       stdio: "ignore",
       env: { ...process.env, CLOUDFACT_NO_CATALOG_REFRESH: "1" }
@@ -24380,18 +25916,21 @@ async function publishCatalog(opts = {}) {
   const existing = catalogName === name ? states.get(name)?.access : void 0;
   const members = existing?.passkeys && existing.emails.length ? existing.emails : void 0;
   const access = opts.access ?? (opts.public ? void 0 : members ?? await accountEmail() ?? void 0);
+  c.projects = c.projects.map((p) => ({ ...p, deploys: p.deploys.filter((d) => d.name !== name) })).filter((p) => p.deploys.length > 0);
   withLocalSecrets(c, states, Boolean(access));
   const token = credentials()?.token;
   const control = access && token ? { accountId: c.accountId, token, targets: withControl(c, states, name) } : null;
-  const shots = await snapshots(
-    c.projects.flatMap((p) => p.deploys).map((d) => ({ name: d.name, url: d.url, visibility: d.visibility })),
-    states
-  );
-  const dir = path11.join(HOME, "catalog");
-  fs11.mkdirSync(dir, { recursive: true, mode: 448 });
-  for (const file of fs11.existsSync(BRAND_DIR) ? fs11.readdirSync(BRAND_DIR) : [])
-    fs11.copyFileSync(path11.join(BRAND_DIR, file), path11.join(dir, file));
-  fs11.writeFileSync(path11.join(dir, "index.html"), galleryHtml(c, { title: opts.title, snapshots: shots, control: Boolean(control) }));
+  const manage2 = opts.manage ?? readConfig().catalogManage ?? false;
+  if (control && manage2) {
+    const names2 = c.projects.flatMap((p) => p.deploys).filter((d) => !d.untracked).map((d) => d.name);
+    control.targets.manager = { ...await ensureCatalogManager(), names: names2 };
+    for (const d of c.projects.flatMap((p) => p.deploys)) d.removable = names2.includes(d.name);
+  }
+  const dir = path15.join(HOME, "catalog");
+  fs14.mkdirSync(dir, { recursive: true, mode: 448 });
+  for (const file of fs14.existsSync(BRAND_DIR) ? fs14.readdirSync(BRAND_DIR) : [])
+    fs14.copyFileSync(path15.join(BRAND_DIR, file), path15.join(dir, file));
+  fs14.writeFileSync(path15.join(dir, "index.html"), galleryHtml(c, { title: opts.title, control: Boolean(control) }));
   const priv = !opts.public;
   const result = await deployWorkers({
     name,
@@ -24405,15 +25944,16 @@ async function publishCatalog(opts = {}) {
     project: opts.project ?? "cloudfact",
     control
   });
-  writeConfig({ ...readConfig(), catalogDeploy: result.name });
+  writeConfig({ ...readConfig(), catalogDeploy: result.name, catalogManage: manage2 });
   await tagWorker(result.name, {
     project: opts.project ?? "cloudfact",
     visibility: result.access ? "access" : result.privateUrl ? "private" : "public",
     kind: "static",
-    catalog: true
+    catalog: true,
+    bytes: result.bytes ?? null
   }).catch(() => {
   });
-  return result;
+  return result.access && result.url ? { ...result, url: catalogAddress(result.url) } : result;
 }
 async function rotate(name, opts = {}) {
   const s = effectiveState(name);
@@ -24423,10 +25963,12 @@ async function rotate(name, opts = {}) {
   if (s.backend === "workers") {
     if (s.status !== "deployed" || !s.url) throw new Error(`deploy "${name}" is not deployed`);
     rotateWorkersKey(name, key, keyExpiresAt);
+    await restoreFavicon(name);
   } else if (!isLive(s) || !s.url) {
     throw new Error(`deploy "${name}" is not running`);
   }
-  const next = { ...s, key, keyExpiresAt, privateUrl: `${s.url}/#key=${key}` };
+  const linkLifetimeMs = opts.expires ? parseDuration(opts.expires) : void 0;
+  const next = { ...s, key, keyExpiresAt, linkLifetimeMs, privateUrl: `${s.url}/#key=${key}` };
   writeState(name, next);
   return { ...summarize(next), reused: false };
 }
@@ -24720,13 +26262,13 @@ function createServer() {
       description: "Publish a path from this machine and return the URL",
       argsSchema: { path: external_exports.string().describe("folder or .html file") }
     },
-    ({ path: path12 }) => ({
+    ({ path: path16 }) => ({
       messages: [
         {
           role: "user",
           content: {
             type: "text",
-            text: `Publish ${path12} with the cloudfact deploy tool and give me the public URL. If it fails, run doctor and logs and explain.`
+            text: `Publish ${path16} with the cloudfact deploy tool and give me the public URL. If it fails, run doctor and logs and explain.`
           }
         }
       ]

@@ -41,6 +41,24 @@ Use the same origins in the registry's `ORIGINS` and the operator's `origins`. D
 
 The sign-in page checks only the listed peers. A valid session creates a grant usable once for up to 45 seconds. The destination checks the user's email and creates its own signed cookie. The original authentication time, expiration and remember preference carry over. Signing out revokes the linked session across sites. Other browsers and unrelated sessions are independent. A fresh identity check is still required for passkey changes after 15 minutes. If a peer is offline, the regular login form remains available.
 
+## Sign in from the catalog
+
+For a catalog with a separate address, register both its source and its address under `origins` and `sso`. Keep its audience distinct from the source audience. To let all registered sign-in apps reuse the catalog session, save the following JSON value in `~/.cloudfact/catalog-clients.json` on the publishing machine.
+
+```json
+"registered"
+```
+
+Each publication reads the exact HTTPS origins under the registry's `rpID` from `passkeys.json`. Register new apps in both that file and the registry Worker's `ORIGINS`. Apps in the mutual `sso` group keep their existing relationship. Every other registered app can receive a session from the catalog. Public sites and private key links are unaffected.
+
+To restrict this feature to specific apps, use an array of registered origins instead. An empty array disables it.
+
+```json
+["https://backups.team.workers.dev"]
+```
+
+Publish the catalog and each affected app after a policy or membership change. The catalog offers sessions only to registered destinations. A client cannot use this setting to sign visitors into the catalog or into another client. Each app still checks its own email allowlist.
+
 ## Verification
 
 Use Node 22.19 or later and Chrome. Run `npm ci` at the repository root and in this directory, then `npm test` here. The browser test uses synthetic identities, local mail delivery, a virtual authenticator and the Workers runtime in Miniflare. All browser traffic is intercepted locally. No live user or device is enrolled.
